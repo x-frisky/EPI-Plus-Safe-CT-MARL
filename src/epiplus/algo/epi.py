@@ -26,7 +26,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from ..models.networks import CostNet, DynamicsNet, PolicyNet, ValueNet
+from ..models.networks import CostNet, DynamicsNet, EnsembleDynamics, PolicyNet, ValueNet
 
 
 # ----------------------------------------------------------------- config
@@ -68,6 +68,14 @@ class EPIConfig:
     # (horizon ~100 s vs 5 s episodes) this self-bootstraps and diverged in our pilots.
     time_input: bool = True
     bootstrap: bool = False
+    # ---- EPI+ upgrades (all off = EPI) ----
+    # U1: ensemble of K dynamics models; the actor minimizes the pessimistic Hamiltonian
+    #     mean_k(px . f_k) + unc_kappa * std_k(px . f_k).
+    ensemble_k: int = 1
+    unc_kappa: float = 0.0
+    # U2: "discrete" replaces the first-order HJB residual by the exact one-step form
+    #     (gamma^dt V~(x') - V~(x)) / dt + l, which is consistent for any dt.
+    residual_mode: str = "differential"
     model_buffer: int = 50_000
     model_iters: int = 10
     model_batch: int = 256
@@ -130,7 +138,8 @@ class EPIAgent:
         self.v_cons = [ValueNet(vdim) for _ in range(n_agents)]
         self.cost = [CostNet(self.state_dim, ja) for _ in range(n_agents)]       # task cost l_i
         self.con_cost = [CostNet(self.state_dim, ja) for _ in range(n_agents)]   # per-step c_i
-        self.dyn = DynamicsNet(self.state_dim, ja)                               # shared model
+        self.dyn = (EnsembleDynamics(self.state_dim, ja, c.ensemble_k) if self.cfg.ensemble_k > 1
+                    else DynamicsNet(self.state_dim, ja))                        # shared model
 
         adam = torch.optim.Adam
         self.opt_actor = [adam(a.parameters(), lr=c.a_lr) for a in self.actors]
@@ -222,7 +231,13 @@ class EPIAgent:
         cost_groups = [[*self.cost[i].parameters(), *self.con_cost[i].parameters()] for i in range(self.n)]
         for _ in range(max(1, c.model_iters)):
             bx, bu, bdt, bx2, bl, bc = self._sample()
-            loss_dyn = ((self.dyn(bx, bu, bdt) - bx2) ** 2).mean()
+            if isinstance(self.dyn, EnsembleDynamics):   # U1: bootstrap weights per member
+                w = torch.as_tensor(self._rng.poisson(1.0, (len(self.dyn.members), bx.shape[0])),
+                                    dtype=torch.float32)
+                loss_dyn = sum((((m(bx, bu, bdt) - bx2) ** 2).mean(-1) * w[k]).mean()
+                               for k, m in enumerate(self.dyn.members))
+            else:
+                loss_dyn = ((self.dyn(bx, bu, bdt) - bx2) ** 2).mean()
             lcs = [((self.cost[i](bx, bu, bdt)[:, 0] - bl[:, i]) ** 2).mean() +
                    ((self.con_cost[i](bx, bu, bdt)[:, 0] - bc[:, i]) ** 2).mean() for i in range(self.n)]
             self._multi_step([self.opt_dyn, *self.opt_cost], loss_dyn + sum(lcs),
@@ -274,7 +289,16 @@ class EPIAgent:
             parts["target"] = l_t.item()
         # (i) HJB residual (Eq. 10); f from data as in the official code. With time_input the
         # value is V(x, tau) and tau decreases at rate 1, adding -dV/dtau (finite-horizon HJB).
-        if c.use_residual:
+        if c.use_residual and c.residual_mode == "discrete":
+            # U2: exact one-step residual, consistent for any dt (no first-order f, no grads)
+            vt, mask = self._vtilde(i, x, z, tau)
+            vt2, _ = self._vtilde(i, x2, z, self._tau2)
+            ham = (c.gamma ** dt * vt2 - vt) / dt + mask * l_i
+            res = torch.maximum(c_i - vt, ham) if c.epigraph else ham
+            l_r = (res ** 2).mean()
+            total = total + c.lambda_res * l_r
+            parts["residual"] = l_r.item()
+        elif c.use_residual:
             xg = x.clone().requires_grad_(True)
             tg = tau.clone().requires_grad_(True)
             vt, mask = self._vtilde(i, xg, z, tg)
@@ -336,8 +360,13 @@ class EPIAgent:
         a = (mu + self.std * torch.randn_like(mu)).clamp(-1, 1)
         uj = u.clone()
         uj[:, i * self.act_dim:(i + 1) * self.act_dim] = a
-        f_hat = self.dyn.rate(x, uj, dt)
-        ham = (px * f_hat).sum(-1, keepdim=True) + mask * self.cost[i](x, uj, dt) + self.log_gamma * vt
+        if isinstance(self.dyn, EnsembleDynamics) and c.unc_kappa > 0:
+            # U1: pessimistic Hamiltonian over the ensemble
+            hk = (px[None] * self.dyn.rate_members(x, uj, dt)).sum(-1, keepdim=True)   # (K, B, 1)
+            drift = hk.mean(0) + c.unc_kappa * hk.std(0)
+        else:
+            drift = (px * self.dyn.rate(x, uj, dt)).sum(-1, keepdim=True)
+        ham = drift + mask * self.cost[i](x, uj, dt) + self.log_gamma * vt
         if c.epigraph and c.actor_con_term:
             ham = ham + (1 - mask) * self.con_cost[i](x, uj, dt)
         return (ham * dt).mean()

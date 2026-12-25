@@ -114,9 +114,80 @@ def download(only: str | None):
         print(f"{s}: unpacked {len(runs)} runs into results/runs/")
 
 
+QUEUE = JOBS / "queue.json"
+MAX_SESSIONS = 5   # Kaggle: "Maximum batch CPU session count of 5"
+
+
+def _load_queue():
+    return json.loads(QUEUE.read_text()) if QUEUE.exists() else []
+
+
+def _save_queue(q):
+    JOBS.mkdir(exist_ok=True)
+    QUEUE.write_text(json.dumps(q, indent=1))
+
+
+def enqueue(specs):
+    q = _load_queue()
+    for s in specs:
+        g, sh_ = s.split(":")
+        if {"group": g, "shard": sh_} not in q:
+            q.append({"group": g, "shard": sh_})
+    _save_queue(q)
+    print(f"queue: {len(q)} jobs waiting")
+
+
+def _state(user, s):
+    st = sh("kernels", "status", f"{user}/{s}", check=False).lower()
+    for k in ("complete", "error", "cancel", "running", "queued"):
+        if k in st:
+            return k
+    return "unknown"
+
+
+def daemon(interval_min: float):
+    """Keep <= MAX_SESSIONS jobs running, push queued shards as slots free, download
+    finished results. Exits when the queue is empty and every job is finished."""
+    import time
+    user = username()
+    while True:
+        states = {s: _state(user, s) for s in jobs()}
+        active = [s for s, v in states.items() if v in ("running", "queued", "unknown")]
+        for s, v in states.items():
+            marker = JOBS / s / "downloaded"
+            if v == "complete" and not marker.exists():
+                download(s)
+                if list((JOBS / s / "output").rglob("results_*.zip")):
+                    marker.write_text("ok")
+            if v in ("error", "cancel") and not (JOBS / s / "reported").exists():
+                print(f"[daemon] {s} ended with status {v}", flush=True)
+                (JOBS / s / "reported").write_text(v)
+        q = _load_queue()
+        while q and len(active) < MAX_SESSIONS:
+            job = q.pop(0)
+            try:
+                push(job["group"], job["shard"], 11.5)
+                active.append(slug(job["group"], job["shard"]))
+            except SystemExit as e:
+                print(f"[daemon] push failed, will retry: {e}", flush=True)
+                q.insert(0, job)
+                break
+        _save_queue(q)
+        print(f"[daemon] {time.strftime('%H:%M')} active={len(active)} queued={len(q)} "
+              f"done={sum(v == 'complete' for v in states.values())}", flush=True)
+        if not q and not active:
+            print("[daemon] all jobs finished", flush=True)
+            return
+        time.sleep(interval_min * 60)
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
+    e = sub.add_parser("enqueue")
+    e.add_argument("specs", nargs="+", help="group:k/n, e.g. main:6/7")
+    d = sub.add_parser("daemon")
+    d.add_argument("--interval_min", type=float, default=5)
     p = sub.add_parser("push")
     p.add_argument("--group", required=True)
     p.add_argument("--shard", default="1/1")
@@ -125,7 +196,11 @@ def main():
     dl = sub.add_parser("download")
     dl.add_argument("--job", default=None)
     a = ap.parse_args()
-    if a.cmd == "push":
+    if a.cmd == "enqueue":
+        enqueue(a.specs)
+    elif a.cmd == "daemon":
+        daemon(a.interval_min)
+    elif a.cmd == "push":
         push(a.group, a.shard, a.timeout_h)
     elif a.cmd == "status":
         status()

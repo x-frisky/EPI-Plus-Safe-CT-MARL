@@ -36,8 +36,9 @@ METHODS = {
 }
 
 
-def run(name, args, episodes):
-    return {"name": name, "args": args + ["--episodes", str(episodes), "--name", name]}
+def run(name, args, episodes, post_eval=False):
+    return {"name": name, "args": args + ["--episodes", str(episodes), "--name", name],
+            "post_eval": post_eval}
 
 
 def groups() -> dict[str, list[dict]]:
@@ -55,6 +56,25 @@ def groups() -> dict[str, list[dict]]:
                          ["--scenario", "formation", "--seed", str(s), "--cfg", *v] if v else
                          ["--scenario", "formation", "--seed", str(s)], 10000)
                      for (k, v), s in itertools.product(abl.items(), SEEDS)]
+    # ---- EPI+ (our method). post_eval runs scripts/evaluate.py in the same job.
+    PLUS = ["--algo", "epi", "--preset", "epiplus"]
+    g["plus_main"] = [run(f"epiplus_{sc}_s{s}", ["--scenario", sc, "--seed", str(s)] + PLUS, 30000, True)
+                      for sc, s in itertools.product(MAIN_SCENARIOS, SEEDS)]
+    # EPI at the full budget with the same stress tests, for a like-for-like comparison.
+    g["epi_stress"] = [run(f"epistress_{sc}_s{s}", ["--scenario", sc, "--seed", str(s), "--algo", "epi"],
+                           30000, True) for sc, s in itertools.product(MAIN_SCENARIOS, SEEDS)]
+    # Each upgrade alone vs EPI at the same 10k budget on Formation.
+    ups = {"epi": [],
+           "u1": ["--cfg", "ensemble_k=5", "unc_kappa=1.0"],
+           "u2": ["--dt_mode", "mixed", "--cfg", "residual_mode=discrete"],
+           "u4": ["--obs_mode", "knn", "--state_slots", "4", "--spawn_prob", "0.5"],
+           "plus": ["--preset", "epiplus"]}
+    g["plus_ablation"] = [run(f"up_{k}_formation_s{s}", ["--scenario", "formation", "--seed", str(s)] + v,
+                              10000, True) for (k, v), s in itertools.product(ups.items(), SEEDS)]
+    # U1 under training noise (paper App. D.2): EPI vs EPI+U1 at two noise levels.
+    g["plus_noise"] = [run(f"noise{nz}_{k}_formation_s{s}",
+                           ["--scenario", "formation", "--seed", str(s), "--noise", str(nz)] + v, 10000, True)
+                       for nz, (k, v), s in itertools.product((0.6, 1.0), [("epi", []), ("u1", ups["u1"])], SEEDS)]
     # Tiny smoke group for testing the launcher.
     g["smoke"] = [run(f"smoke_{m}_s{s}", ["--scenario", "target", "--seed", str(s),
                                           "--eval_every", "10", "--eval_episodes", "2",
@@ -110,6 +130,10 @@ def main():
         t0 = time.time()
         cmd = [sys.executable, str(ROOT / "scripts" / "train.py"), "--out", str(out), "--threads", "1", *r["args"]]
         code = subprocess.call(cmd, stdout=log, stderr=subprocess.STDOUT, env=env, cwd=ROOT)
+        if code == 0 and r.get("post_eval"):
+            code = subprocess.call([sys.executable, str(ROOT / "scripts" / "evaluate.py"),
+                                    str(out / r["name"])], stdout=log, stderr=subprocess.STDOUT,
+                                   env=env, cwd=ROOT)
         status = "ok" if code == 0 else f"FAILED (exit {code})"
         print(f"{status}: {r['name']} in {(time.time() - t0) / 60:.1f} min", flush=True)
         return code

@@ -130,7 +130,40 @@ def sample_dts(rng: np.random.Generator, n_steps: int, mode: str = "dirichlet",
         return rng.uniform(low, high, n_steps)
     if mode == "fixed":
         return np.full(n_steps, fixed)
+    if mode == "mixed":   # U2 training: half the episodes irregular, half wide uniform dts
+        if rng.random() < 0.5:
+            return rng.dirichlet(np.ones(n_steps)) * t_total
+        return rng.uniform(0.02, 0.25, n_steps)
     raise ValueError(mode)
+
+
+def spawn_on_path(env, rng: np.random.Generator, radius: float = 0.07, agent: int | None = None,
+                  frac=(0.35, 0.65), jitter: float = 0.03, min_gap: float = 0.05) -> bool:
+    """U4: add an obstacle on the straight line between an agent and its goal.
+    Skips (returns False) if it would overlap any agent right away."""
+    i = int(rng.integers(env.n)) if agent is None else agent
+    p, g = env.pos[i], env.goals()[i]
+    if np.linalg.norm(g - p) < 3 * radius:
+        return False
+    c = p + rng.uniform(*frac) * (g - p) + rng.normal(0, jitter, 2)
+    gaps = np.linalg.norm(env.pos - c, axis=1) - env.radii - radius
+    if gaps.min() < min_gap:
+        return False
+    env.add_obstacle(c, radius)
+    return True
+
+
+def make_spawner(rng: np.random.Generator, prob: float = 1.0, steps=(10, 25), radius: float = 0.07):
+    """on_step callback: with probability `prob` per episode, spawn one obstacle on an
+    agent's path at a random step in [steps[0], steps[1])."""
+    plan = {}
+
+    def on_step(t, env):
+        if t == 0:
+            plan["t"] = int(rng.integers(*steps)) if rng.random() < prob else -1
+        if t == plan.get("t"):
+            spawn_on_path(env, rng, radius)
+    return on_step
 
 
 @dataclass
@@ -160,7 +193,8 @@ class CTMPE:
                  damping: float = 2.5, damping_mode: str = "per_time",
                  noise_std: float = 0.0, obs_mode: str = "official",
                  k_obs: int = 3, k_agents: int = 2, collision_penalty: float = 10.0,
-                 seed: int | None = None):
+                 state_slots: int | None = None, seed: int | None = None):
+        self.state_slots = state_slots
         self.sc = make_scenario(scenario) if isinstance(scenario, str) else scenario
         self.sensitivity = sensitivity
         # Official: v *= (1 - 0.25) per step at mean dt 0.1  ->  rate 2.5 per second.
@@ -202,8 +236,18 @@ class CTMPE:
         return self.sc.goals[d.argmin(axis=1)]
 
     def state(self) -> np.ndarray:
-        """Global state x for the centralized critic: [pos (2N), vel (2N), obstacles (2M)]."""
-        return np.concatenate([self.pos.ravel(), self.vel.ravel(), self.obstacles.ravel()])
+        """Global state x for the centralized critic: [pos (2N), vel (2N), obstacles (2M)].
+        With state_slots=K (U4) the obstacle part has a fixed size: K slots of
+        (x, y, radius), nearest-to-centroid first, padded with far-away zero-size slots."""
+        if self.state_slots is None:
+            return np.concatenate([self.pos.ravel(), self.vel.ravel(), self.obstacles.ravel()])
+        K = self.state_slots
+        slots = np.tile(np.array([3.0, 3.0, 0.0]), (K, 1))
+        if len(self.obstacles):
+            order = np.argsort(np.linalg.norm(self.obstacles - self.pos.mean(0), axis=1))[:K]
+            slots[: len(order), :2] = self.obstacles[order]
+            slots[: len(order), 2] = self.obstacle_radii[order]
+        return np.concatenate([self.pos.ravel(), self.vel.ravel(), slots.ravel()])
 
     def get_snapshot(self) -> dict:
         return {k: getattr(self, k).copy() for k in ("pos", "vel", "obstacles", "obstacle_radii")} | {"t": self.t}
@@ -285,7 +329,9 @@ class CTMPE:
         g = self.goals()
         base = [self.vel, self.pos, g - self.pos]
         if self.obs_mode == "official":
-            rel_o = (self.obstacles[None] - self.pos[:, None]).reshape(self.n, -1)
+            # only the scenario's original obstacles: a fixed-size policy cannot see spawned ones
+            m0 = len(self.sc.obstacles)
+            rel_o = (self.obstacles[None, :m0] - self.pos[:, None]).reshape(self.n, -1)
             rel_a = np.stack([np.delete(self.pos, i, 0) - self.pos[i] for i in range(self.n)]).reshape(self.n, -1)
             return np.concatenate(base + [rel_o, rel_a], axis=1).astype(np.float32)
         if self.obs_mode == "knn":

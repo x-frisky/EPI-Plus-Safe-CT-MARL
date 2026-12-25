@@ -56,6 +56,24 @@ class DynamicsNet(nn.Module):
         return x + dt * self.rate(x, u, dt)
 
 
+class EnsembleDynamics(nn.Module):
+    """U1: K independently initialized dynamics models. forward/rate return the ensemble
+    mean (a drop-in replacement for DynamicsNet); rate_members returns all K rates."""
+
+    def __init__(self, state_dim: int, joint_act_dim: int, k: int = 5):
+        super().__init__()
+        self.members = nn.ModuleList([DynamicsNet(state_dim, joint_act_dim) for _ in range(k)])
+
+    def rate_members(self, x, u, dt):
+        return torch.stack([m.rate(x, u, dt) for m in self.members])      # (K, B, d)
+
+    def rate(self, x, u, dt):
+        return self.rate_members(x, u, dt).mean(0)
+
+    def forward(self, x, u, dt):
+        return x + dt * self.rate(x, u, dt)
+
+
 class CostNet(nn.Module):
     """Learned stage cost l(x, u, dt) (official RewardNet, used for the task cost and
     the per-step constraint cost)."""

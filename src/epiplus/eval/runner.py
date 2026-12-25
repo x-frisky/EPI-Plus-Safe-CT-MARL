@@ -15,9 +15,10 @@ from ..envs.ct_mpe import CTMPE, sample_dts
 
 def rollout(env: CTMPE, policy, n_steps: int = 50, dt_mode: str = "dirichlet",
             rng: np.random.Generator | None = None, explore: bool = True,
-            dts: np.ndarray | None = None, on_step=None) -> dict:
+            dts: np.ndarray | None = None, on_step=None, action_filter=None) -> dict:
     """Run one episode. `policy(obs, dt, explore) -> (N, 2) actions`.
-    `on_step(t, env)` can modify the env mid-episode (e.g. spawn an obstacle)."""
+    `on_step(t, env)` can modify the env mid-episode (e.g. spawn an obstacle).
+    `action_filter(env, actions) -> actions` runs after the policy (e.g. the U3 CBF shield)."""
     rng = rng or np.random.default_rng()
     if dts is None:
         dts = sample_dts(rng, n_steps, dt_mode)
@@ -30,8 +31,10 @@ def rollout(env: CTMPE, policy, n_steps: int = 50, dt_mode: str = "dirichlet",
             obs = env.observations()
         s = env.state()
         a = policy(obs, dt, explore)
+        if action_filter is not None:
+            a = action_filter(env, a)
         nobs, info = env.step(a, dt)
-        if on_step is None:                  # state size can change when obstacles are spawned
+        if on_step is None or env.state_slots is not None:   # spawns change the state size unless slotted
             traj["state"].append(s)
             traj["next_state"].append(env.state())
         for k, v in (("obs", obs), ("act", a), ("next_obs", nobs), ("l", info.task_cost),
@@ -49,13 +52,15 @@ def rollout(env: CTMPE, policy, n_steps: int = 50, dt_mode: str = "dirichlet",
 
 
 def evaluate(make_env, policy, n_episodes: int = 100, n_steps: int = 50,
-             dt_mode: str = "dirichlet", seed: int = 12345, on_step=None) -> dict:
+             dt_mode: str = "dirichlet", seed: int = 12345, on_step=None,
+             action_filter=None, dts: np.ndarray | None = None) -> dict:
     """Deterministic evaluation over held-out episodes (paper: N_eval = 100)."""
     rng = np.random.default_rng(seed)
     res = []
     for e in range(n_episodes):
         env = make_env(seed + e)
-        res.append(rollout(env, policy, n_steps, dt_mode, rng, explore=False, on_step=on_step))
+        res.append(rollout(env, policy, n_steps, dt_mode, rng, explore=False, on_step=on_step,
+                           action_filter=action_filter, dts=dts))
     agg = lambda k: float(np.mean([r[k] for r in res]))
     return {"reward": agg("reward"), "reward_std": float(np.std([r["reward"] for r in res])),
             "violation_rate": agg("violated"), "collisions": agg("collisions"),
