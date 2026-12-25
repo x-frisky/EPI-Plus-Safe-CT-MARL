@@ -6,3 +6,4 @@ results/runs/
 *.pt
 *.egg-info/
 paper/*.pdf
+kaggle_jobs/
