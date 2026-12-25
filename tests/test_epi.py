@@ -131,3 +131,26 @@ def test_evaluate_reports_metrics():
     env, ag, _ = _episode()
     res = evaluate(lambda s: CTMPE("formation", seed=s), lambda o, dt, e: ag.act(o, dt, e), n_episodes=3, n_steps=10)
     assert 0.0 <= res["violation_rate"] <= 1.0 and res["episodes"] == 3
+
+
+def test_merged_steps_match_separate_steps():
+    """_multi_step on networks with disjoint parameters == one _step per network
+    (per-network clipping, per-parameter Adam), which is what the speedup relies on."""
+    from torch import nn as tnn
+    torch.manual_seed(0)
+    make = lambda: [tnn.Linear(4, 1) for _ in range(3)]
+    a, b = make(), make()
+    for na, nb in zip(a, b):
+        nb.load_state_dict(na.state_dict())
+    oa = [torch.optim.Adam(n.parameters(), lr=0.1) for n in a]
+    ob = [torch.optim.Adam(n.parameters(), lr=0.1) for n in b]
+    ag = EPIAgent.__new__(EPIAgent)
+    ag.cfg = EPIConfig(grad_clip=0.05)                 # small clip so clipping is active
+    x = torch.randn(16, 4)
+    for _ in range(5):
+        for n, o in zip(a, oa):
+            ag._step(o, (n(x) ** 2).mean() * 10, n.parameters())
+        ag._multi_step(ob, sum((n(x) ** 2).mean() * 10 for n in b), [list(n.parameters()) for n in b])
+    for na, nb in zip(a, b):
+        for pa, pb in zip(na.parameters(), nb.parameters()):
+            assert torch.allclose(pa, pb, atol=1e-6)

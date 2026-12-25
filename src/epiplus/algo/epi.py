@@ -213,39 +213,44 @@ class EPIAgent:
         self._tau, self._tau2 = tau, tau2
         logs = {}
 
+        # Speed: networks of different agents share no parameters, so their losses are summed
+        # and stepped together. Each network keeps its own gradient clipping, and Adam is
+        # per-parameter, so this equals separate per-agent steps (test_merged_steps_match_*).
+
         # --- models (Eq. 17), trained from replay
         self._store(x, u, dt, x2, l, cval)
+        cost_groups = [[*self.cost[i].parameters(), *self.con_cost[i].parameters()] for i in range(self.n)]
         for _ in range(max(1, c.model_iters)):
             bx, bu, bdt, bx2, bl, bc = self._sample()
             loss_dyn = ((self.dyn(bx, bu, bdt) - bx2) ** 2).mean()
-            self._step(self.opt_dyn, loss_dyn, self.dyn.parameters())
-            for i in range(self.n):
-                lc = ((self.cost[i](bx, bu, bdt)[:, 0] - bl[:, i]) ** 2).mean() + \
-                     ((self.con_cost[i](bx, bu, bdt)[:, 0] - bc[:, i]) ** 2).mean()
-                self._step(self.opt_cost[i], lc, [*self.cost[i].parameters(), *self.con_cost[i].parameters()])
+            lcs = [((self.cost[i](bx, bu, bdt)[:, 0] - bl[:, i]) ** 2).mean() +
+                   ((self.con_cost[i](bx, bu, bdt)[:, 0] - bc[:, i]) ** 2).mean() for i in range(self.n)]
+            self._multi_step([self.opt_dyn, *self.opt_cost], loss_dyn + sum(lcs),
+                             [list(self.dyn.parameters()), *cost_groups])
         logs["dyn"] = loss_dyn.item()
-        logs["cost"] = lc.item()
+        logs["cost"] = lcs[-1].item()
 
         # --- critic
-        for i in range(self.n):
-            if c.epigraph:
-                xin = torch.cat([x, tau], -1) if c.time_input else x
-                for _ in range(c.cons_iters):     # official const_training x10
-                    lcons = ((self.v_cons[i](xin)[:, 0] - C[:, i]) ** 2).mean()
-                    self._step(self.opt_cons[i], lcons, self.v_cons[i].parameters())
-            for _ in range(c.critic_iters):
+        if c.epigraph:
+            xin = torch.cat([x, tau], -1) if c.time_input else x
+            for _ in range(c.cons_iters):     # official const_training x10
+                lcons = sum(((self.v_cons[i](xin)[:, 0] - C[:, i]) ** 2).mean() for i in range(self.n))
+                self._multi_step(self.opt_cons, lcons, [list(v.parameters()) for v in self.v_cons])
+        for _ in range(c.critic_iters):
+            total = 0.0
+            for i in range(self.n):
                 loss, parts = self._critic_loss(i, x, x2, u, dt, l[:, i:i + 1], cval[:, i:i + 1],
                                                 G[:, i:i + 1], C[:, i:i + 1])
-                params = [*self.v_ret[i].parameters(), *self.v_cons[i].parameters()]
-                self.opt_ret[i].zero_grad(); self.opt_cons[i].zero_grad()
-                loss.backward()
-                nn.utils.clip_grad_norm_(params, c.grad_clip)
-                self.opt_ret[i].step(); self.opt_cons[i].step()
+                total = total + loss
+            groups = [[*self.v_ret[i].parameters(), *self.v_cons[i].parameters()] for i in range(self.n)]
+            self._multi_step([*self.opt_ret, *self.opt_cons], total, groups)
         logs.update(parts)
 
         # --- actor (Eq. 18-19)
-        for i in range(self.n):
-            logs["actor"] = self._actor_step(i, f32("obs"), x, u, dt)
+        obs = f32("obs")
+        actor_losses = [self._actor_loss(i, obs, x, u, dt) for i in range(self.n)]
+        self._multi_step(self.opt_actor, sum(actor_losses), [list(a.parameters()) for a in self.actors])
+        logs["actor"] = actor_losses[-1].item()
         with torch.no_grad():
             z0 = self._z(0, x, tau)
             logs["z_star_mean"] = float(z0.mean())
@@ -315,6 +320,11 @@ class EPIAgent:
         return ((gv - target) ** 2).mean()
 
     def _actor_step(self, i, obs, x, u, dt):
+        loss = self._actor_loss(i, obs, x, u, dt)
+        self._step(self.opt_actor[i], loss, self.actors[i].parameters())
+        return loss.item()
+
+    def _actor_loss(self, i, obs, x, u, dt):
         c = self.cfg
         tau = self._tau
         z = self._z(i, x, tau)
@@ -330,9 +340,7 @@ class EPIAgent:
         ham = (px * f_hat).sum(-1, keepdim=True) + mask * self.cost[i](x, uj, dt) + self.log_gamma * vt
         if c.epigraph and c.actor_con_term:
             ham = ham + (1 - mask) * self.con_cost[i](x, uj, dt)
-        loss = (ham * dt).mean()
-        self._step(self.opt_actor[i], loss, self.actors[i].parameters())
-        return loss.item()
+        return (ham * dt).mean()
 
     def _store(self, *arrs):
         cap = self.cfg.model_buffer
@@ -348,6 +356,16 @@ class EPIAgent:
         n = min(self._buf_n, self.cfg.model_buffer)
         idx = torch.as_tensor(self._rng.integers(0, n, min(n, self.cfg.model_batch)))
         return [b[idx] for b in self._buf]
+
+    def _multi_step(self, opts, loss, groups):
+        """One backward for networks with disjoint parameters; clip each group separately."""
+        for o in opts:
+            o.zero_grad()
+        loss.backward()
+        for g in groups:
+            nn.utils.clip_grad_norm_(g, self.cfg.grad_clip)
+        for o in opts:
+            o.step()
 
     def _step(self, opt, loss, params):
         opt.zero_grad()
