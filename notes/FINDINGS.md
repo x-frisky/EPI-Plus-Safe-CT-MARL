@@ -68,6 +68,24 @@ Things we discovered while re-implementing EPI (ICLR 2026). Each one is backed b
   We now use `critic_input="state"` and replay-trained models by default.
 - **Also:** `z_bias` sets when the actor switches from the goal critic to the safety critic. The return branch is active only while the predicted closest future gap is greater than 2·z_bias. The official 0.2 was tuned for their constraint signal's scale, and with ours it kept agents away from goals that lie within 0.4 of an obstacle. We sweep it in the pilot runs.
 
+## F7 — The return critic needs to know how much time is left
+
+- **What we saw:** We trained the actor with an oracle cost-to-go gradient, keeping the learned dynamics and the same learning rate (`scripts/diag_oracle_actor.py`). The mean distance to goal fell to 0.14 within 500 episodes. With the learned critic, EPI stayed at about 0.7. So the actor update works, and the return critic was the bottleneck.
+- **Why:** Episodes end at T = 5 s. The official return target sums costs only until the episode ends, so it depends on how much time is left, but the critic does not see that. Near the end of an episode the target drops toward 0 whatever the state is, and the critic's state gradient becomes noise.
+- **What failed:** We tried bootstrapping at the end of the episode (adding γ^τ·V(x_T)). It diverged: the target loss rose to about 30, and z* stuck at z_max. With γ = 0.99 per second the horizon is about 100 s, against 5 s episodes, so the critic ends up mostly feeding on its own estimate.
+- **Fix:** We give the critics τ, the time left, as an input. τ decreases at rate 1, so the HJB residual gains the finite-horizon term −∂V/∂τ. The return target then matches what the critic sees.
+- **Pilot results** (Formation, 1,000 episodes, 1 seed each). The time-left critic input is the change; z_bias is also varied:
+
+  | Variant | Mean distance | Violation rate |
+  |---|---|---|
+  | No time input, z_bias 0.2 | 0.81 | 0.00 |
+  | No time input, z_bias 0.02 | 0.71 | 0.25 |
+  | **Time input, z_bias 0.02** | **0.39** | **0.00** |
+  | Time input, z_bias 0.1 | 0.52 | 0.00 |
+  | Time input, z_bias 0.2 | 0.74 | 0.00 |
+
+  Our default is now z_bias = 0.02.
+
 ## F3 — Smaller code/paper mismatches (logged, not claimed as errors)
 
 - The default `--z_max` is 50 in `algo/main.py`, but the paper's Table 1 gives 0–10 for MPE. We follow the paper.

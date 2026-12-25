@@ -38,7 +38,7 @@ class EPIConfig:
     model_lr: float = 1e-3
     z_min: float = 0.0            # Table 1: z range 0-10 for MPE
     z_max: float = 10.0
-    z_bias: float = 0.2           # official --z_bias
+    z_bias: float = 0.02          # official 0.2; 0.02 matches our constraint scale (F6, pilot 5)
     normal_factor: float = 2.0    # official: task cost l = distance / normal_factor
     lambda_res: float = 1.0
     lambda_tgt: float = 1.0
