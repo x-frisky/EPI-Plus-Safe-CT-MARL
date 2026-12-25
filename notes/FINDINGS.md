@@ -20,6 +20,33 @@ Things we discovered while re-implementing EPI (ICLR 2026). Each one is backed b
 - **Our fix:** `damping_mode="per_time"` (our default) applies damping as a rate, which is consistent with the paper's equation. `damping_mode="per_step"` reproduces the official behaviour so we can compare the two.
 - **Tests:** `test_dt_consistency_per_time_damping`, `test_official_per_step_damping_is_dt_dependent`.
 
+## F4 — The official z* is a heuristic, not the paper's Eq. 8 search
+
+- **Where:** `reference/epi_official/algo/epigraph_pinn/epi_pinn_agent.py`, `compute_z_star`.
+- **What:** The paper defines z* as the smallest z with max{V_cons, V_ret − z} ≤ 0 (Eq. 8), clipped to [z_min, z_max]. The code instead uses `z* = V_ret + α·relu(V_cons) + z_bias`, and the clipping line is commented out.
+- **Our choice:** We implement Eq. 8 in closed form. For a feasible state (V_cons ≤ 0), z* = V_ret, plus the official bias. For an infeasible state, no z satisfies the condition, so z* = z_max (paper App. D.4). Then we clip.
+- **Test:** `test_z_star_is_smallest_feasible_z`.
+
+## F5 — The official VGI target is missing the identity term in the Jacobian
+
+- **Where:** Same file, `target_vgi_training`.
+- **What:** The value-gradient recursion (Eq. 12) is ∇V(xₜ) = ∇l·Δt + γ^Δt (∂xₜ₊Δₜ/∂xₜ)ᵀ ∇V(xₜ₊Δₜ). The code differentiates the *rate* f = (x′ − x)/Δt instead of the transition x′. That uses ∂f/∂x in place of I + Δt·∂f/∂x, which drops the identity term.
+- **Evidence:** For a linear system with an exact quadratic value, the transition version matches exactly. The rate version is off by more than 0.1.
+- **Our choice:** `vgi_jacobian="transition"` by default. `"official"` reproduces the code so we can compare the two.
+- **Test:** `test_vgi_target_is_exact_for_linear_system_and_quadratic_value`.
+
+## Implementation choices where the paper is silent (we follow the official code)
+
+- The critics take the concatenation of all agents' observations as input. There is one return critic and one constraint critic per agent.
+- One update per episode, on that episode's 50 steps. The constraint critic gets 10 steps per update.
+- The task cost is distance-to-goal / 2 (`normal_factor`). Returns are Σ γ^(t_k − t) l_k Δt_k.
+- The actor is Gaussian with variance 0.1·I, and it uses the learned constraint cost on the constraint branch.
+- Residual f comes from the data: (x′ − x)/Δt.
+- Our differences:
+  - One shared dynamics model instead of a copy per agent.
+  - The dynamics model predicts a residual, x′ = x + Δt·g, instead of x′ directly.
+  - Per-agent constraint signal c_i = φ(worst gap of agent i), not a sum over pairs.
+
 ## F3 — Smaller code/paper mismatches (logged, not claimed as errors)
 
 - The default `--z_max` is 50 in `algo/main.py`, but the paper's Table 1 gives 0–10 for MPE. We follow the paper.

@@ -141,6 +141,7 @@ class StepInfo:
     c_value: float               # global constraint c(x); > 0 means unsafe
     cont_penalty: np.ndarray     # (N,)  continuous proximity cost (logging only)
     dt: float
+    c_agent: np.ndarray = None   # (N,)  per-agent constraint signal (> 0 unsafe)
     extras: dict = field(default_factory=dict)
 
 
@@ -225,6 +226,18 @@ class CTMPE:
             gap_aa[:] = np.inf
         return gap_ao, gap_aa
 
+    def agent_constraints(self) -> np.ndarray:
+        """Per-agent constraint signal c_i (> 0 means agent i overlaps something).
+
+        delta_i = max over agent i's pairs of (r_a + r_b - distance), shaped like the
+        paper's continuous proximity cost: phi(delta) = 20*delta if delta > 0 else 0.5*delta.
+        Continuous and monotone in the worst gap, so a critic can learn its future max.
+        """
+        gap_ao, gap_aa = self.pair_gaps()
+        worst = np.minimum(gap_ao.min(axis=1, initial=np.inf), gap_aa.min(axis=1, initial=np.inf))
+        delta = np.where(np.isfinite(worst), -worst, -1.0)
+        return np.where(delta > 0, 20.0 * delta, 0.5 * delta)
+
     def constraint_value(self) -> float:
         """c(x) = max over pairs of (r_a + r_b - distance). c(x) <= 0 is safe."""
         gap_ao, gap_aa = self.pair_gaps()
@@ -263,6 +276,7 @@ class CTMPE:
             c_value=self.constraint_value(),
             cont_penalty=pen,
             dt=float(dt),
+            c_agent=self.agent_constraints(),
         )
         return self.observations(), info
 
