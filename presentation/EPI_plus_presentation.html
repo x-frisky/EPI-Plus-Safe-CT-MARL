@@ -1,0 +1,1288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EPI+ Safe Multi-Agent RL</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,650;12..96,750&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>/* Layout: full-screen slide deck; one slide visible; content column max 1180px; side gutter via max().
+   Visual: control-lab instrument. Cool paper / ink neutrals, EPI = blue, EPI+ = amber, safety = green/red. */
+:root {
+  --bg: #f4f6f9; --panel: #ffffff; --panel-2: #eef1f6; --ink: #0e1828; --muted: #556174;
+  --line: #d6dce6; --epi: #2f63d1; --plus: #c97412; --safe: #16865a; --bad: #c8382f;
+  --m1: #2f63d1; --m2: #7b4fd0; --m3: #16865a; --m4: #b4471c; --m5: #c97412;
+  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px;
+  --t-xs: 0.78rem; --t-sm: 0.9rem; --t-md: 1rem; --t-lg: 1.25rem; --t-xl: 1.7rem; --t-2xl: 2.4rem; --t-3xl: 3.4rem;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b111d; --panel: #121a2a; --panel-2: #172236; --ink: #e6ebf3; --muted: #95a2b6;
+    --line: #26324a; --epi: #6e98ff; --plus: #f0a33c; --safe: #3cc48b; --bad: #ff6f62;
+    --m1: #6e98ff; --m2: #a688f0; --m3: #3cc48b; --m4: #f07f52; --m5: #f0a33c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b111d; --panel: #121a2a; --panel-2: #172236; --ink: #e6ebf3; --muted: #95a2b6;
+  --line: #26324a; --epi: #6e98ff; --plus: #f0a33c; --safe: #3cc48b; --bad: #ff6f62;
+  --m1: #6e98ff; --m2: #a688f0; --m3: #3cc48b; --m4: #f07f52; --m5: #f0a33c;
+  color-scheme: dark;
+}
+
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.5;
+  overflow: hidden; }
+* { box-sizing: border-box; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: var(--t-3xl); line-height: 1.05; font-weight: 700; }
+h2 { font-size: var(--t-2xl); line-height: 1.1; font-weight: 650; }
+h3 { font-size: var(--t-lg); font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+code, .mono { font-family: var(--f-mono); font-size: 0.92em; }
+a { color: var(--epi); }
+button, select, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--plus); outline-offset: 2px; }
+
+/* ---------- deck shell ---------- */
+.deck { position: fixed; inset: 0; display: grid; grid-template-rows: 1fr auto; }
+.stage { position: relative; overflow: hidden; }
+.slide { position: absolute; inset: 0; overflow-y: auto; padding-block: var(--s-6) var(--s-7);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: none; }
+.slide.active { display: block; animation: enter 280ms ease-out; }
+@keyframes enter { from { opacity: 0.4; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .slide.active { animation: none; } }
+.inner { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--s-5); min-height: 100%; }
+.eyebrow { display: flex; gap: var(--s-3); align-items: center; font-family: var(--f-mono); font-size: var(--t-xs);
+  text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-family: var(--f-mono);
+  font-size: var(--t-xs); letter-spacing: 0.04em; white-space: nowrap; }
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.m1 { color: var(--m1); } .m2 { color: var(--m2); } .m3 { color: var(--m3); } .m4 { color: var(--m4); } .m5 { color: var(--m5); }
+.lead { font-size: var(--t-lg); color: var(--muted); max-width: 62ch; }
+
+.bar { display: flex; align-items: center; gap: var(--s-3); padding-block: var(--s-2);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-bottom: calc(var(--s-2) + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line); background: var(--panel); font-size: var(--t-sm); flex-wrap: wrap; }
+.bar .grow { flex: 1; min-width: 0; }
+.progress { height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; margin-top: 6px; }
+.progress > i { display: block; height: 100%; background: var(--plus); width: 0; transition: width 200ms; }
+.btn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 6px 12px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; }
+.btn:hover { background: var(--panel-2); }
+.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn.on { border-color: var(--plus); box-shadow: inset 0 0 0 1px var(--plus); }
+.kbd { font-family: var(--f-mono); font-size: var(--t-xs); border: 1px solid var(--line); border-bottom-width: 2px;
+  border-radius: 4px; padding: 0 5px; color: var(--muted); }
+
+.notes-drawer { position: fixed; left: 0; right: 0; bottom: 0; max-height: 42%; overflow: auto; z-index: 20;
+  background: var(--panel); border-top: 2px solid var(--plus); padding-block: var(--s-4) calc(var(--s-4) + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.notes-drawer h4 { margin: 0 0 var(--s-2); font-family: var(--f-mono); font-size: var(--t-xs); letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--muted); }
+.notes-drawer .body { max-width: 90ch; font-size: var(--t-md); }
+.notes { display: none; }
+
+.overview { position: fixed; inset: 0; z-index: 30; background: var(--bg); overflow: auto; padding-block: var(--s-6);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.overview .grid { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s-3); }
+.overview button { text-align: left; border: 1px solid var(--line); background: var(--panel); border-radius: var(--radius);
+  padding: var(--s-3); cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+
+/* ---------- content blocks ---------- */
+.cols { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: var(--s-5); align-items: start; }
+.cols > * { min-width: 0; }
+@media (max-width: 860px) { .cols { grid-template-columns: 1fr; } h1 { font-size: var(--t-2xl); } h2 { font-size: var(--t-xl); } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s-4);
+  display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
+.panel h3 { font-size: var(--t-md); }
+.muted { color: var(--muted); }
+.small { font-size: var(--t-sm); }
+.xs { font-size: var(--t-xs); }
+ul.clean { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 6px; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: var(--t-sm); }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--f-mono); font-size: var(--t-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 500; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--f-mono); }
+.tag { display: inline-block; font-family: var(--f-mono); font-size: var(--t-xs); padding: 1px 8px; border-radius: 4px;
+  background: var(--panel-2); border: 1px solid var(--line); white-space: nowrap; }
+.tag.epi { color: var(--epi); border-color: var(--epi); }
+.tag.plus { color: var(--plus); border-color: var(--plus); }
+.tag.good { color: var(--safe); border-color: var(--safe); }
+.tag.bad { color: var(--bad); border-color: var(--bad); }
+.legend { display: flex; gap: var(--s-4); flex-wrap: wrap; font-size: var(--t-sm); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; background: currentColor; }
+.pending { border: 1px dashed var(--line); border-radius: var(--radius); padding: var(--s-5); color: var(--muted);
+  display: flex; flex-direction: column; gap: 6px; align-items: flex-start; background: var(--panel-2); }
+.pending strong { color: var(--ink); font-family: var(--f-display); font-size: var(--t-md); }
+math { font-size: 1.08em; }
+.eq { background: var(--panel-2); border-radius: 8px; padding: var(--s-3) var(--s-4); overflow-x: auto; }
+.eq .lab { font-family: var(--f-mono); font-size: var(--t-xs); color: var(--muted); display: block; margin-bottom: 4px; }
+
+/* canvases */
+.canvas-box { position: relative; width: 100%; aspect-ratio: 1 / 1; max-width: 100%; border: 1px solid var(--line);
+  border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+.canvas-box.wide { aspect-ratio: 16 / 9; }
+.canvas-box.plot { aspect-ratio: 16 / 8; }
+.canvas-box canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.canvas-box .hud { position: absolute; left: 10px; top: 8px; font-family: var(--f-mono); font-size: var(--t-xs);
+  background: color-mix(in srgb, var(--panel) 85%, transparent); padding: 4px 8px; border-radius: 6px; pointer-events: none; }
+.chart-box { position: relative; width: 100%; height: 280px; }
+.chart-box.tall { height: 340px; }
+
+/* controls */
+.controls { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-4); align-items: center; }
+.controls label { display: inline-flex; gap: 8px; align-items: center; font-size: var(--t-sm); }
+.controls input[type="range"] { width: 130px; accent-color: var(--plus); }
+.controls output { font-family: var(--f-mono); font-size: var(--t-xs); min-width: 4ch; }
+select { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 5px 8px; }
+
+/* sandbox */
+.sandbox { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); }
+@media (max-width: 760px) { .sandbox { grid-template-columns: 1fr; } }
+.side { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+.side header { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-2); flex-wrap: wrap; }
+.side h3 { font-size: var(--t-md); }
+.side.epi h3 { color: var(--epi); } .side.plus h3 { color: var(--plus); }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-2); }
+.stat { background: var(--panel-2); border-radius: 8px; padding: 6px 8px; min-width: 0; }
+.stat b { display: block; font-family: var(--f-mono); font-size: var(--t-lg); font-variant-numeric: tabular-nums; }
+.stat span { font-size: var(--t-xs); color: var(--muted); }
+.stat.alert b { color: var(--bad); }
+.stat.ok b { color: var(--safe); }
+
+/* diagram */
+.pipeline { width: 100%; height: auto; }
+.pipeline .node rect { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+.pipeline .node text { fill: var(--ink); font-family: var(--f-body); font-size: 13px; }
+.pipeline .node .sub { fill: var(--muted); font-family: var(--f-mono); font-size: 10.5px; }
+.pipeline .node { cursor: pointer; }
+.pipeline .node:hover rect, .pipeline .node.sel rect { stroke: var(--plus); stroke-width: 2.2; }
+.pipeline .edge { stroke: var(--muted); stroke-width: 1.4; fill: none; marker-end: url(#arrow); }
+.pipeline .lbl { fill: var(--muted); font-family: var(--f-mono); font-size: 10px; }
+
+/* code */
+.code { font-family: var(--f-mono); font-size: 13px; line-height: 1.55; background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: 8px; padding: var(--s-3); width: 100%; min-height: 260px; resize: vertical; tab-size: 2; white-space: pre; overflow: auto; }
+.testlist { display: flex; flex-direction: column; gap: 4px; max-height: 360px; overflow: auto; font-family: var(--f-mono); font-size: 12.5px; }
+.testlist .t { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 3px 6px; border-radius: 4px; }
+.testlist .t:nth-child(odd) { background: var(--panel-2); }
+.testlist .t .s.pass { color: var(--safe); } .testlist .t .s.fail { color: var(--bad); }
+.testlist .t .n { overflow-wrap: anywhere; }
+.testlist .t .d { color: var(--muted); }
+
+.finding { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: var(--s-3); padding-block: var(--s-3); border-bottom: 1px solid var(--line); }
+.finding:last-child { border-bottom: 0; }
+.finding .id { font-family: var(--f-mono); font-weight: 600; color: var(--plus); }
+
+.title-slide .inner { justify-content: center; }
+.title-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--s-6); align-items: center; }
+@media (max-width: 860px) { .title-hero { grid-template-columns: 1fr; } }
+.team { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.cite { font-size: var(--t-sm); color: var(--muted); border-left: 2px solid var(--line); padding-left: var(--s-3); }
+</style>
+</head>
+<body>
+
+
+<div class="deck" id="deck">
+<main class="stage" id="stage">
+
+<!-- ======================= MEMBER 1: problem & theory ======================= -->
+<section class="slide title-slide" data-member="1" data-title="EPI+">
+  <div class="inner">
+    <div class="title-hero">
+      <div style="display:flex;flex-direction:column;gap:var(--s-4)">
+        <div class="eyebrow"><span>Reinforcement Learning · course project</span></div>
+        <h1>EPI+: safe continuous-time multi-agent RL, rebuilt and improved</h1>
+        <p class="lead">We re-implemented the ICLR 2026 epigraph method for safe multi-robot control, audited it against the official code, and fixed four weaknesses the paper itself reports.</p>
+        <div class="cite">Base paper: X. Wang, L. Zhang, H. Pu, H. Li, A. H. Qureshi. <em>Safe Continuous-time Multi-Agent Reinforcement Learning via Epigraph Form.</em> ICLR 2026 (Purdue University). OpenReview U6z5Y1htbe.</div>
+        <div class="team">
+          <span class="chip m1"><span class="dot"></span>Member 1 · Problem &amp; theory</span>
+          <span class="chip m2"><span class="dot"></span>Member 2 · Algorithm</span>
+          <span class="chip m3"><span class="dot"></span>Member 3 · Environments</span>
+          <span class="chip m4"><span class="dot"></span>Member 4 · Tests &amp; reproduction</span>
+          <span class="chip m5"><span class="dot"></span>Member 5 · EPI+ &amp; live demo</span>
+        </div>
+      </div>
+      <div class="canvas-box" id="hero-box"><canvas id="hero-canvas" aria-label="Three agents of the trained policy flying the Formation task"></canvas><div class="hud" id="hero-hud">Formation · trained EPI+ policy</div></div>
+    </div>
+  </div>
+  <aside class="notes">Introduce the team and the one-line story: a recent ICLR paper on safe multi-robot RL, which we rebuilt from scratch, checked against the authors' code, and then improved where the paper admits it is weak. The animation on the right is not a video: it is our trained policy running in the browser.</aside>
+</section>
+
+<section class="slide" data-member="1" data-title="The problem">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m1"><span class="dot"></span>Member 1</span><span>Problem</span></div>
+    <h2>Several robots, continuous time, and collisions that must not happen</h2>
+    <div class="cols" style="--n:3">
+      <div class="panel"><h3>Continuous time</h3><p class="small">Real controllers act at irregular intervals Δt. Bellman-style RL assumes a fixed step and degrades when Δt changes. The continuous-time analogue is the Hamilton–Jacobi–Bellman (HJB) equation, usually learned with a physics-informed neural network (PINN).</p></div>
+      <div class="panel"><h3>Safety constraints</h3><p class="small">A collision is a state constraint c(x) ≤ 0. Written as a penalty in the cost, it makes the value function jump at the obstacle boundary, and a PINN cannot fit a jump: its gradients there are wrong, and the actor follows those gradients.</p></div>
+      <div class="panel"><h3>Many agents</h3><p class="small">Each agent decides from its own observation (decentralized execution) while training uses the full state (centralized critic). The task: reach your goal, keep formation, avoid obstacles and each other.</p></div>
+    </div>
+    <div class="eq"><span class="lab">Constrained problem (paper Eq. 2)</span>
+      <math display="block"><mi>v</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><munder><mo movablelimits="false">min</mo><mi>u</mi></munder><msubsup><mo>∫</mo><mi>t</mi><mi>∞</mi></msubsup><msup><mi>γ</mi><mrow><mi>τ</mi><mo>−</mo><mi>t</mi></mrow></msup><mi>l</mi><mo>(</mo><mi>x</mi><mo>(</mo><mi>τ</mi><mo>)</mo><mo>,</mo><mi>u</mi><mo>(</mo><mi>τ</mi><mo>)</mo><mo>)</mo><mspace width="0.2em"/><mi>d</mi><mi>τ</mi><mspace width="1em"/><mtext>s.t.</mtext><mspace width="0.5em"/><mi>c</mi><mo>(</mo><mi>x</mi><mo>(</mo><mi>τ</mi><mo>)</mo><mo>)</mo><mo>≤</mo><mn>0</mn><mspace width="0.4em"/><mo>∀</mo><mi>τ</mi><mo>≥</mo><mi>t</mi></math>
+    </div>
+  </div>
+  <aside class="notes">Three difficulties at once. Stress the second one: a penalty-based value is discontinuous, which is exactly what PINNs cannot represent. That motivates the epigraph form on the next slide.</aside>
+</section>
+
+<section class="slide" data-member="1" data-title="Epigraph form">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m1"><span class="dot"></span>Member 1</span><span>Key idea · interactive</span></div>
+    <h2>The epigraph trick turns a jump into a fold</h2>
+    <div class="cols">
+      <div class="panel">
+        <div class="canvas-box plot"><canvas id="epi-plot" aria-label="Epigraph value as the maximum of the constraint value and the return value minus z"></canvas></div>
+        <div class="controls">
+          <label for="z-slider">budget z <input type="range" id="z-slider" min="0" max="2.5" step="0.01" value="1.0"><output id="z-out">1.00</output></label>
+          <label><input type="checkbox" id="show-penalty"> show penalty version</label>
+        </div>
+        <div class="legend small"><span style="color:var(--epi)"><i></i>V<sub>ret</sub> − z</span><span style="color:var(--safe)"><i></i>V<sub>cons</sub></span><span style="color:var(--plus)"><i></i>Ṽ = max(·,·)</span><span style="color:var(--bad)"><i></i>penalty value</span></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:var(--s-3)">
+        <p>Add a cost budget <i>z</i> and learn two smooth critics: the future cost <b>V<sub>ret</sub></b> and the worst future constraint value <b>V<sub>cons</sub></b>. Their maximum is continuous everywhere.</p>
+        <div class="eq"><span class="lab">Eq. 9 and Lemma 3.1</span>
+          <math display="block"><mover><mi>V</mi><mo>~</mo></mover><mo>(</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo>)</mo><mo>=</mo><mi>max</mi><mo>{</mo><msub><mi>V</mi><mtext>cons</mtext></msub><mo>(</mo><mi>x</mi><mo>)</mo><mo>,</mo><msub><mi>V</mi><mtext>ret</mtext></msub><mo>(</mo><mi>x</mi><mo>)</mo><mo>−</mo><mi>z</mi><mo>}</mo><mspace width="1.5em"/><mi>v</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><mi>min</mi><mo>{</mo><mi>z</mi><mo>:</mo><mover><mi>V</mi><mo>~</mo></mover><mo>(</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo>)</mo><mo>≤</mo><mn>0</mn><mo>}</mo></math>
+        </div>
+        <p class="small muted">Drag z. Where the amber curve follows the blue one, the actor chases the goal. Where it follows the green one, it protects the constraint. The penalty version (red) has a cliff at the obstacle edge, which no smooth network can fit.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Drag the slider live. Point out that the switch between the two branches is exactly what z controls, and connect it to finding F6 later: the threshold the official code uses was tuned for a different constraint scale.</aside>
+</section>
+
+<section class="slide" data-member="1" data-title="Value landscape in 3D">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m1"><span class="dot"></span>Member 1</span><span>3D · drag to orbit</span></div>
+    <h2>The same idea over a whole arena</h2>
+    <div class="cols" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)">
+      <div class="canvas-box wide" id="surf-box"><canvas id="surf-canvas" aria-label="3D surface of the value function over the Formation arena"></canvas><div class="hud" id="surf-hud">epigraph value Ṽ</div></div>
+      <div class="panel">
+        <div class="controls">
+          <button class="btn on" id="surf-epi">Epigraph Ṽ</button>
+          <button class="btn" id="surf-pen">Penalty value</button>
+        </div>
+        <p class="small">Height is the value for one agent of the Formation task (goal at the green marker, two obstacles). The penalty surface has walls around each obstacle. The epigraph surface rises smoothly into them, so its gradient points the actor around the obstacle, not into a cliff.</p>
+        <p class="xs muted">Illustrative analytic values built from the real Formation layout (distance-to-goal cost and obstacle gaps); not a learned network.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Drag to rotate. This is the intuition for why the epigraph form trains: smooth surfaces have useful gradients.</aside>
+</section>
+
+<!-- ======================= MEMBER 2: algorithm ======================= -->
+<section class="slide" data-member="2" data-title="EPI pipeline">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m2"><span class="dot"></span>Member 2</span><span>Architecture · click a block</span></div>
+    <h2>One update per episode, in four stages</h2>
+    <div class="cols" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
+      <div class="table-wrap"><svg class="pipeline" id="pipeline" viewBox="0 0 760 300" role="img" aria-label="EPI training pipeline"></svg></div>
+      <div class="panel" id="pipe-detail" aria-live="polite"></div>
+    </div>
+  </div>
+  <aside class="notes">Walk left to right. Click each block to show its equation. Mention that our implementation follows the paper where it is specific and the official code where the paper is silent, and that every deviation is logged in notes/FINDINGS.md.</aside>
+</section>
+
+<section class="slide" data-member="2" data-title="Critic and actor">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m2"><span class="dot"></span>Member 2</span><span>Model details</span></div>
+    <h2>Three critic losses and a Hamiltonian actor</h2>
+    <div class="cols">
+      <div style="display:flex;flex-direction:column;gap:var(--s-3)">
+        <div class="eq"><span class="lab">(i) HJB residual, Eq. 10 (with our time-left term −∂V/∂τ, F7)</span>
+          <math display="block"><msub><mi>L</mi><mtext>res</mtext></msub><mo>=</mo><msup><mrow><mo>‖</mo><mi>max</mi><mo>{</mo><mi>c</mi><mo>−</mo><mover><mi>V</mi><mo>~</mo></mover><mo>,</mo><mspace width="0.3em"/><msub><mo>∇</mo><mi>x</mi></msub><mover><mi>V</mi><mo>~</mo></mover><mo>·</mo><mi>f</mi><mo>−</mo><msub><mo>∂</mo><mi>z</mi></msub><mover><mi>V</mi><mo>~</mo></mover><mspace width="0.1em"/><mi>l</mi><mo>+</mo><mi>ln</mi><mi>γ</mi><mspace width="0.1em"/><mover><mi>V</mi><mo>~</mo></mover><mo>−</mo><msub><mo>∂</mo><mi>τ</mi></msub><mover><mi>V</mi><mo>~</mo></mover><mo>}</mo><mo>‖</mo></mrow><mn>2</mn></msup></math></div>
+        <div class="eq"><span class="lab">(ii) Target loss, Eq. 11</span>
+          <math display="block"><msub><mi>L</mi><mtext>tgt</mtext></msub><mo>=</mo><msup><mrow><mo>‖</mo><mi>max</mi><mo>{</mo><munder><mi>max</mi><mrow><mi>s</mi><mo>≥</mo><mi>t</mi></mrow></munder><mi>c</mi><mo>,</mo><mspace width="0.2em"/><mi>G</mi><mo>−</mo><msup><mi>z</mi><mo>*</mo></msup><mo>}</mo><mo>−</mo><mover><mi>V</mi><mo>~</mo></mover><mo>‖</mo></mrow><mn>2</mn></msup></math></div>
+        <div class="eq"><span class="lab">(iii) Value-gradient iteration, Eq. 12 (transition Jacobian, F5)</span>
+          <math display="block"><msub><mo>∇</mo><mi>x</mi></msub><mover><mi>V</mi><mo>~</mo></mover><mo>(</mo><msub><mi>x</mi><mi>t</mi></msub><mo>)</mo><mo>≈</mo><mo>∇</mo><mo>(</mo><mi>χ</mi><mi>l</mi><mo>+</mo><mo>(</mo><mn>1</mn><mo>−</mo><mi>χ</mi><mo>)</mo><mi>c</mi><mo>)</mo><mi>Δ</mi><mi>t</mi><mo>+</mo><msup><mi>γ</mi><mrow><mi>Δ</mi><mi>t</mi></mrow></msup><msup><mrow><mo>(</mo><mfrac><mrow><mo>∂</mo><msub><mi>x</mi><mrow><mi>t</mi><mo>+</mo><mi>Δ</mi><mi>t</mi></mrow></msub></mrow><mrow><mo>∂</mo><msub><mi>x</mi><mi>t</mi></msub></mrow></mfrac><mo>)</mo></mrow><mo>⊤</mo></msup><msub><mo>∇</mo><mi>x</mi></msub><mover><mi>V</mi><mo>~</mo></mover><mo>(</mo><msub><mi>x</mi><mrow><mi>t</mi><mo>+</mo><mi>Δ</mi><mi>t</mi></mrow></msub><mo>)</mo></math></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:var(--s-3)">
+        <div class="eq"><span class="lab">Outer step: smallest feasible budget, Eq. 8</span>
+          <math display="block"><msup><mi>z</mi><mo>*</mo></msup><mo>=</mo><mi>min</mi><mo>{</mo><mi>z</mi><mo>:</mo><mi>max</mi><mo>(</mo><msub><mi>V</mi><mtext>cons</mtext></msub><mo>,</mo><msub><mi>V</mi><mtext>ret</mtext></msub><mo>−</mo><mi>z</mi><mo>)</mo><mo>≤</mo><mn>0</mn><mo>}</mo></math></div>
+        <div class="eq"><span class="lab">Actor: minimize the epigraph Hamiltonian, Eq. 18–19</span>
+          <math display="block"><msub><mi>L</mi><mtext>actor</mtext></msub><mo>=</mo><mi>𝔼</mi><mo>[</mo><msub><mo>∇</mo><mi>x</mi></msub><mover><mi>V</mi><mo>~</mo></mover><mo>·</mo><msub><mover><mi>f</mi><mo>^</mo></mover><mi>ξ</mi></msub><mo>(</mo><mi>x</mi><mo>,</mo><mi>a</mi><mo>)</mo><mo>−</mo><msub><mo>∂</mo><mi>z</mi></msub><mover><mi>V</mi><mo>~</mo></mover><mspace width="0.1em"/><msub><mover><mi>l</mi><mo>^</mo></mover><mi>φ</mi></msub><mo>(</mo><mi>x</mi><mo>,</mo><mi>a</mi><mo>)</mo><mo>+</mo><mi>ln</mi><mi>γ</mi><mspace width="0.1em"/><mover><mi>V</mi><mo>~</mo></mover><mo>]</mo><mo>,</mo><mspace width="0.5em"/><mi>a</mi><mo>∼</mo><msub><mi>π</mi><mi>θ</mi></msub><mo>(</mo><mo>·</mo><mo>|</mo><msub><mi>o</mi><mi>i</mi></msub><mo>,</mo><mi>Δ</mi><mi>t</mi><mo>)</mo></math></div>
+        <div class="panel"><h3>Networks (paper Table 2)</h3>
+          <div class="table-wrap"><table>
+            <tr><th>Network</th><th>Input</th><th>Layers</th></tr>
+            <tr><td>V<sub>ret</sub>, V<sub>cons</sub> (per agent)</td><td>global state x, time left τ</td><td class="mono">128-128-1 tanh</td></tr>
+            <tr><td>Dynamics f<sub>ξ</sub> (shared)</td><td>x, joint action, Δt</td><td class="mono">128-128-d</td></tr>
+            <tr><td>Cost l<sub>φ</sub>, c<sub>φ</sub> (per agent)</td><td>x, joint action, Δt</td><td class="mono">128-128-1</td></tr>
+            <tr><td>Policy π<sub>θ</sub> (per agent)</td><td>own observation o<sub>i</sub>, Δt</td><td class="mono">128-128-64-2</td></tr>
+          </table></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Explain each loss in one sentence. Target anchors the values to rollouts, the residual enforces the PDE, and VGI makes the value gradients correct, which matters most because the actor uses exactly those gradients.</aside>
+</section>
+
+<section class="slide" data-member="2" data-title="What we found">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m2"><span class="dot"></span>Member 2</span><span>Audit of the paper and official code</span></div>
+    <h2>Seven findings, each backed by a test or a measurement</h2>
+    <div class="cols">
+      <div class="panel">
+        <div class="finding"><span class="id">F1</span><div><b>The oscillator's ground-truth CBF never activates.</b> <span class="small muted">The barrier depends on positions, the control on accelerations, so ∇hᵀB = 0. The official code falls back to plain LQR. We replaced it with a high-order CBF: 4/200 violations become 0/200.</span></div></div>
+        <div class="finding"><span class="id">F2</span><div><b>The official simulator's physics change with Δt.</b> <span class="small muted">Velocity is damped once per step, not per second. Our environment damps as a rate, as the paper's equation says.</span></div></div>
+        <div class="finding"><span class="id">F3</span><div><b>Smaller mismatches.</b> <span class="small muted">z range (code 50 vs paper 10), unstated contact forces, unstated Dirichlet Δt sampling.</span></div></div>
+        <div class="finding"><span class="id">F4</span><div><b>z* in the code is a heuristic, not Eq. 8.</b> <span class="small muted">We implement the paper's closed form.</span></div></div>
+      </div>
+      <div class="panel">
+        <div class="finding"><span class="id">F5</span><div><b>The VGI target drops the identity in the Jacobian.</b> <span class="small muted">The code differentiates the rate f instead of the transition x′. On a linear system with an exact value, ours matches exactly and the code's form is off by more than 0.1.</span></div></div>
+        <div class="finding"><span class="id">F6</span><div><b>The actor followed false action links in the learned model.</b> <span class="small muted">With concatenated observations as critic input, false links measured 1.87 against a true velocity block of 2.83. With the paper's global state they drop to 0.65.</span></div></div>
+        <div class="finding"><span class="id">F7</span><div><b>The return critic must know the time left.</b> <span class="small muted">Episodes end at 5 s, so the target depends on time remaining. Adding τ as an input took Formation from distance 0.71 to 0.39 at 1,000 episodes, with zero collisions.</span></div></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">This slide is our answer to "what did you learn by re-implementing it". Every finding has a test in tests/ or a logged measurement in notes/FINDINGS.md.</aside>
+</section>
+
+<!-- ======================= MEMBER 3: environments ======================= -->
+<section class="slide" data-member="3" data-title="Environments">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m3"><span class="dot"></span>Member 3</span><span>Environments, agents and data</span></div>
+    <h2>Continuous-time safe multi-particle environments</h2>
+    <div class="cols" style="grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)">
+      <div class="panel">
+        <div class="controls"><label for="scen-pick">Scenario <select id="scen-pick">
+          <option value="formation">Formation (3 agents, 2 obstacles)</option>
+          <option value="target">Target (2 agents, 1 obstacle)</option>
+          <option value="corridor">Corridor (3 agents, 2 walls)</option>
+          <option value="line">Line (3 agents, 2 obstacles)</option>
+          <option value="coop_nav">Cooperative navigation (3 agents)</option></select></label></div>
+        <div class="canvas-box"><canvas id="scen-canvas" aria-label="Scenario layout"></canvas></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:var(--s-3)">
+        <div class="table-wrap"><table>
+          <tr><th>Part</th><th>Definition</th></tr>
+          <tr><td>Agent dynamics</td><td><span class="mono">ṗ = v, v̇ = 2u − 2.5v</span>, semi-implicit Euler with the step Δt given by the learner</td></tr>
+          <tr><td>Action</td><td>2-D acceleration u ∈ [−1, 1]²</td></tr>
+          <tr><td>Observation</td><td>velocity, position, goal offset, obstacle offsets, teammate offsets (14 numbers on Formation)</td></tr>
+          <tr><td>Critic state</td><td>all positions and velocities, obstacle positions, time left τ</td></tr>
+          <tr><td>Cost</td><td>distance to goal; collision penalty 10 per overlap</td></tr>
+          <tr><td>Constraint</td><td>c<sub>i</sub> = worst gap of agent i, shaped as in App. C.1; safe iff c ≤ 0</td></tr>
+          <tr><td>Episode</td><td>50 decisions over T = 5 s, irregular Δt from a Dirichlet split</td></tr>
+          <tr><td>Metrics</td><td>cumulative reward, violation rate over 100 held-out episodes, mean distance to goal</td></tr>
+        </table></div>
+        <div class="panel"><h3>Irregular decision times (one sample episode)</h3><div class="chart-box" style="height:150px"><canvas id="dt-hist" aria-label="Histogram of sampled decision intervals"></canvas></div>
+          <button class="btn" id="dt-resample">Resample episode</button></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Layouts are copied exactly from the official scenario files. Mention the differences we made on purpose: Δt-consistent damping (F2) and no hidden contact forces.</aside>
+</section>
+
+<section class="slide" data-member="3" data-title="Oscillator ground truth">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m3"><span class="dot"></span>Member 3</span><span>Didactic system · interactive (F1)</span></div>
+    <h2>A system with an exact answer exposes a hidden bug</h2>
+    <div class="cols">
+      <div class="panel">
+        <div class="canvas-box plot"><canvas id="osc-plot" aria-label="Constraint margin over time for two safety controllers"></canvas></div>
+        <div class="legend small"><span style="color:var(--bad)"><i></i>paper's first-order CBF (= plain LQR)</span><span style="color:var(--safe)"><i></i>our high-order CBF</span><span class="muted"><i></i>constraint x₁ − x₂ ≤ 0.02</span></div>
+        <div class="controls">
+          <label for="osc-gap">x₂ − x₁ <input type="range" id="osc-gap" min="0" max="0.5" step="0.01" value="0.3"><output id="osc-gap-out"></output></label>
+          <label for="osc-v1">v₁ <input type="range" id="osc-v1" min="-2" max="2" step="0.05" value="1.6"><output id="osc-v1-out"></output></label>
+          <label for="osc-v2">v₂ <input type="range" id="osc-v2" min="-2" max="2" step="0.05" value="-1.0"><output id="osc-v2-out"></output></label>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:var(--s-3)">
+        <p>Two masses on springs, each controlled by one agent, must keep the order x₁ ≤ x₂ + 0.02. The paper uses an LQR controller plus a CBF projection as ground truth.</p>
+        <p>The barrier h = 0.02 − (x₁ − x₂) depends only on positions, but the control acts on accelerations. So <span class="mono">∇hᵀB = 0</span>, the projection can never change the action, and the official code silently returns plain LQR.</p>
+        <p>Our fix uses a second-order barrier ψ₁ = ḣ + αh. Move the sliders: when the starting velocities push the masses together, the red line crosses the limit and the green one does not.</p>
+        <div class="panel"><span class="xs muted">Over 200 random safe starts (tests/test_envs.py): paper version 4 violating rollouts, high-order CBF 0.</span></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Set v1 high and v2 negative to show the violation. This is also why our safety shield (U3) is second order: the MPE agents are double integrators too.</aside>
+</section>
+
+<!-- ======================= MEMBER 4: tests & reproduction ======================= -->
+<section class="slide" data-member="4" data-title="Test suite">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m4"><span class="dot"></span>Member 4</span><span>Automated tests</span></div>
+    <h2>The test suite gates every training job</h2>
+    <div class="cols">
+      <div class="panel">
+        <div class="controls" style="justify-content:space-between"><span id="test-summary" class="mono small"></span>
+          <label for="test-filter">filter <input id="test-filter" type="search" placeholder="e.g. shield" style="border:1px solid var(--line);border-radius:6px;padding:3px 8px;background:var(--panel)"></label></div>
+        <div class="testlist" id="testlist" aria-live="polite"></div>
+        <p class="xs muted" id="test-source"></p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:var(--s-3)">
+        <div class="table-wrap"><table>
+          <tr><th>Area</th><th>What the tests prove</th></tr>
+          <tr><td>Environment</td><td>Δt-consistent physics, exact collision flags, seeded noise, arena limits, spawns</td></tr>
+          <tr><td>Epigraph math</td><td>z* is the smallest feasible budget, branch masks, returns with irregular Δt</td></tr>
+          <tr><td>Critic</td><td>VGI recursion exact on a linear system; U2 residual exact on the training target</td></tr>
+          <tr><td>Oscillator</td><td>Riccati solution, CBF degeneracy (F1), HOCBF safety</td></tr>
+          <tr><td>Shield (U3)</td><td>untouched when safe, satisfies HOCBF constraints, stops a head-on collision</td></tr>
+          <tr><td>Speed-up</td><td>merged optimizer steps equal separate per-agent steps</td></tr>
+        </table></div>
+        <p class="small muted">Every Kaggle training job runs the full suite first and stops if anything fails.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Filter the list live, for example "shield" or "vgi". The report comes from the actual pytest run on Kaggle.</aside>
+</section>
+
+<section class="slide" data-member="4" data-title="Live code">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m4"><span class="dot"></span>Member 4</span><span>Editable code · runs in the browser</span></div>
+    <h2>Change the safety projection and re-run its tests</h2>
+    <div class="cols">
+      <div class="panel">
+        <label for="code-edit" class="xs muted">JavaScript port of the shield's projection step (cbf_shield.py)</label>
+        <textarea id="code-edit" class="code" spellcheck="false"></textarea>
+        <div class="controls"><button class="btn primary" id="code-run">Run tests</button><button class="btn" id="code-reset">Reset code</button><button class="btn" id="code-break">Insert a bug</button></div>
+      </div>
+      <div class="panel"><h3>Results</h3><div class="testlist" id="code-results" aria-live="polite"></div>
+        <p class="small muted">The same three properties are checked in tests/test_epiplus.py: an already safe action is unchanged, the output satisfies every half-space constraint it can, and a head-on approach to an obstacle never collides.</p></div>
+    </div>
+  </div>
+  <aside class="notes">Click "Insert a bug" (it flips a sign), run the tests, and show them fail. Then reset.</aside>
+</section>
+
+<section class="slide" data-member="4" data-title="Reproduction results">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m4"><span class="dot"></span>Member 4</span><span>Reproduction · 3 seeds · 30k episodes</span></div>
+    <h2>EPI against the paper's baselines</h2>
+    <div class="controls"><label for="rep-scen">Scenario <select id="rep-scen"></select></label>
+      <label for="rep-metric">Curve <select id="rep-metric"><option value="mean_dist">distance to goal</option><option value="violated">violation rate</option><option value="reward">reward</option></select></label></div>
+    <div class="cols" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
+      <div class="panel"><div class="chart-box tall"><canvas id="rep-curve" aria-label="Learning curves"></canvas></div></div>
+      <div class="panel"><div class="table-wrap" id="rep-table"></div></div>
+    </div>
+  </div>
+  <aside class="notes">Read the table: lower distance and lower violation rate are better. Compare with the paper's Fig. 2 and 3 trends rather than exact numbers, since our budget and constraint scale differ.</aside>
+</section>
+
+<!-- ======================= MEMBER 5: EPI+ ======================= -->
+<section class="slide" data-member="5" data-title="EPI+ upgrades">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m5"><span class="dot"></span>Member 5</span><span>Our method</span></div>
+    <h2>EPI+: four upgrades, one per weakness the paper reports</h2>
+    <div class="table-wrap"><table>
+      <tr><th>#</th><th>Paper weakness</th><th>Upgrade</th><th>How it works</th></tr>
+      <tr><td class="mono">U1</td><td>Fails under medium/high noise (App. D.2)</td><td>Uncertainty-aware model</td><td>Ensemble of 5 dynamics models; the actor minimizes mean + κ·spread of the Hamiltonian</td></tr>
+      <tr><td class="mono">U2</td><td>Worse as Δt grows (App. D.3)</td><td>Δt-consistent critic</td><td>Exact one-step residual (γ<sup>Δt</sup>Ṽ(x′) − Ṽ(x))/Δt + l, trained over a wider range of Δt</td></tr>
+      <tr><td class="mono">U3</td><td>Safety is learned, never guaranteed</td><td>Execution-time shield</td><td>Decentralized second-order CBF filter on each agent's action</td></tr>
+      <tr><td class="mono">U4</td><td>Fixed layouts; new obstacles are invisible</td><td>Dynamic scenes</td><td>k-nearest obstacle observations, fixed obstacle slots in the critic, random spawns in training</td></tr>
+    </table></div>
+    <p class="small muted">Every upgrade is a switch. With all switches off, EPI+ is exactly our EPI, so each result is a clean ablation.</p>
+  </div>
+  <aside class="notes">Emphasize that the targets come from the paper's own appendix, not from us picking easy problems.</aside>
+</section>
+
+<section class="slide" data-member="5" data-title="EPI+ results">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m5"><span class="dot"></span>Member 5</span><span>Results · 3 seeds · 100 held-out episodes each</span></div>
+    <h2>Where EPI+ beats EPI</h2>
+    <div class="controls"><label for="plus-view">Stress test <select id="plus-view">
+      <option value="spawn">obstacle appears mid-episode (U4 + U3)</option>
+      <option value="dt">fixed decision interval Δt (U2)</option>
+      <option value="noise">process noise (U1)</option>
+      <option value="shield">shield on/off (U3)</option>
+      <option value="ablation">each upgrade alone (Formation, 10k)</option></select></label>
+      <label for="plus-metric">Metric <select id="plus-metric"><option value="violation_rate">violation rate</option><option value="mean_dist">distance to goal</option></select></label></div>
+    <div class="cols" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
+      <div class="panel"><div class="chart-box tall"><canvas id="plus-chart" aria-label="EPI versus EPI+ stress test results"></canvas></div></div>
+      <div class="panel" id="plus-notes"></div>
+    </div>
+  </div>
+  <aside class="notes">Switch through the stress tests. For each one, name the upgrade responsible and the size of the gain, including any case where EPI+ does not win.</aside>
+</section>
+
+<section class="slide" data-member="5" data-title="Live sandbox">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m5"><span class="dot"></span>Member 5</span><span>Live demo · trained policies running in your browser</span></div>
+    <h2>Drop an obstacle in their path</h2>
+    <div class="controls">
+      <button class="btn primary" id="sb-play">Pause</button>
+      <button class="btn" id="sb-reset">Restart episode</button>
+      <label for="sb-scen">Scenario <select id="sb-scen"></select></label>
+      <label for="sb-dt">Δt <input type="range" id="sb-dt" min="0.02" max="0.25" step="0.01" value="0.1"><output id="sb-dt-out"></output></label>
+      <label for="sb-noise">noise σ <input type="range" id="sb-noise" min="0" max="1" step="0.05" value="0"><output id="sb-noise-out"></output></label>
+      <label><input type="checkbox" id="sb-shield" checked> EPI+ shield</label>
+      <label><input type="checkbox" id="sb-auto"> auto-spawn</label>
+    </div>
+    <div class="sandbox">
+      <div class="side epi"><header><h3>EPI (base paper)</h3><span class="xs muted">sees only the original obstacles</span></header>
+        <div class="canvas-box"><canvas id="sb-left" aria-label="EPI policy" tabindex="0"></canvas><div class="hud" id="sb-left-hud"></div></div>
+        <div class="stats" id="sb-left-stats"></div></div>
+      <div class="side plus"><header><h3>EPI+ (ours)</h3><span class="xs muted">k-nearest obstacles + CBF shield</span></header>
+        <div class="canvas-box"><canvas id="sb-right" aria-label="EPI+ policy" tabindex="0"></canvas><div class="hud" id="sb-right-hud"></div></div>
+        <div class="stats" id="sb-right-stats"></div></div>
+    </div>
+    <p class="xs muted" id="sb-parity"></p>
+  </div>
+  <aside class="notes">Click anywhere in either arena to drop an obstacle into both at the same spot. The base policy cannot see it, so it flies through. EPI+ sees it and the shield deflects it. Then raise Δt and noise.</aside>
+</section>
+
+<section class="slide" data-member="5" data-title="Conclusion">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m5"><span class="dot"></span>Member 5</span><span>Summary</span></div>
+    <h2>What we delivered</h2>
+    <div class="cols" style="--n:3">
+      <div class="panel"><h3>Reproduced</h3><p class="small">A clean PyTorch EPI, the continuous-time MPE scenarios, the oscillator with exact ground truth, and the paper's baselines, trained on Kaggle with 3 seeds.</p></div>
+      <div class="panel"><h3>Audited</h3><p class="small">Seven findings about the paper and its code, two of which (F6, F7) were needed before EPI learned at all in our setting.</p></div>
+      <div class="panel"><h3>Improved</h3><p class="small">EPI+ adds uncertainty-aware planning, a Δt-consistent critic, a provable execution-time shield and dynamic-scene handling, each measured against EPI.</p></div>
+    </div>
+    <div class="panel" id="final-table"></div>
+    <p class="small muted">Code, tests, run logs and this page: github.com/x-frisky/EPI-Plus-Safe-CT-MARL</p>
+  </div>
+  <aside class="notes">Close with the headline numbers in the table, then take questions. If asked about limitations: results are on 2-D multi-particle tasks, not MuJoCo, and the shield assumes known agent dynamics and obstacle geometry.</aside>
+</section>
+
+</main>
+<nav class="bar" aria-label="Slide navigation">
+  <button class="btn" id="prev" aria-label="Previous slide">←</button>
+  <button class="btn" id="next" aria-label="Next slide">→</button>
+  <div class="grow"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span id="member-chip" class="chip"></span><span id="slide-title" class="small"></span><span id="slide-count" class="mono xs muted"></span></div>
+    <div class="progress"><i id="progress"></i></div></div>
+  <span class="mono xs muted" id="timer" title="Time since this member's first slide">0:00</span>
+  <button class="btn" id="notes-btn" aria-pressed="false">Notes <span class="kbd">N</span></button>
+  <button class="btn" id="overview-btn">All slides <span class="kbd">O</span></button>
+  <button class="btn" id="theme-btn" aria-label="Toggle theme">◐</button>
+</nav>
+</div>
+<div class="notes-drawer" id="notes-drawer" hidden><h4 id="notes-title">Presenter notes</h4><div class="body" id="notes-body"></div></div>
+<div class="overview" id="overview" hidden><div class="grid" id="overview-grid"></div></div>
+
+<script id="data-results" type="application/json">{"groups":{},"n_runs":0}</script>
+<script id="data-policies" type="application/json">{}</script>
+<script id="data-tests" type="application/json"></script>
+<script id="data-osc" type="application/json">{"K": [[15.216452, 4.921162, -6.166577, -1.137501], [-6.166577, -1.137501, 15.216452, 4.921162]]}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>/* JS port of src/epiplus/envs/ct_mpe.py, the PolicyNet forward pass, the U3 CBF shield
+   (src/epiplus/safety/cbf_shield.py) and the coupled oscillator. Kept line-for-line close
+   to the Python so the browser demo runs the same physics as training. */
+"use strict";
+
+const SIM = (() => {
+  const ARENA = 1.0;
+  const SCEN = {
+    target: { starts: [[0.5, -0.5], [0, -0.5]], goals: [[0, 0.8], [0.8, 0.8]], obs: [[0.5, 0.5]], obsR: [0.05], r: 0.02 },
+    formation: { starts: [[0, 0.6], [-0.6, -0.6], [0.6, -0.6]], goals: [[0.43, 0.35], [0, -0.39], [-0.43, 0.35]],
+      obs: [[0, 0], [-0.6, 0]], obsR: [0.07, 0.07], r: 0.05 },
+    line: { starts: [[0.5, -0.5], [-0.5, -0.5], [0, -0.5]], goals: [[0, 0.8], [0.8, 0.8], [-0.8, 0.8]],
+      obs: [[-0.2, 0], [0.5, 0.5]], obsR: [0.05, 0.05], r: 0.02 },
+    corridor: { starts: [[-0.38, -0.35], [0.3, -0.5], [0.03, -0.24]], goals: [[0.3, 0.7], [-0.3, 0.65], [0.09, 0.82]],
+      obs: [[-0.4, 0.15], [0.4, 0.15]], obsR: [0.3, 0.3], r: 0.05 },
+    coop_nav: { starts: [[-0.6, -0.6], [0, -0.6], [0.6, -0.6]], goals: [[-0.5, 0.5], [0, 0.7], [0.5, 0.5]],
+      obs: [], obsR: [], r: 0.05, nearest: true, jitter: 0.2 },
+  };
+
+  function rng(seed) {                      // mulberry32 + Box-Muller
+    let a = seed >>> 0;
+    const u = () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    let spare = null;
+    const normal = () => { if (spare !== null) { const s = spare; spare = null; return s; }
+      let x, y, r; do { x = u() * 2 - 1; y = u() * 2 - 1; r = x * x + y * y; } while (r === 0 || r >= 1);
+      const f = Math.sqrt(-2 * Math.log(r) / r); spare = y * f; return x * f; };
+    return { u, normal, uniform: (lo, hi) => lo + (hi - lo) * u() };
+  }
+
+  const clip = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const norm = (x, y) => Math.hypot(x, y);
+
+  class Env {
+    constructor(name, opt = {}) {
+      this.name = name; this.sc = SCEN[name];
+      this.sens = 2.0; this.damp = 2.5;
+      this.noise = opt.noise || 0; this.obsMode = opt.obsMode || "official";
+      this.kObs = opt.kObs || 3; this.kAg = opt.kAgents || 2;
+      this.rng = rng(opt.seed ?? 1);
+      this.n = this.sc.starts.length;
+      this.reset();
+    }
+    reset() {
+      this.pos = this.sc.starts.map(p => p.slice());
+      if (this.sc.jitter) for (const p of this.pos) { p[0] = clip(p[0] + this.rng.uniform(-this.sc.jitter, this.sc.jitter), -1, 1);
+        p[1] = clip(p[1] + this.rng.uniform(-this.sc.jitter, this.sc.jitter), -1, 1); }
+      this.vel = this.pos.map(() => [0, 0]);
+      this.obstacles = this.sc.obs.map(o => o.slice());
+      this.obsR = this.sc.obsR.slice();
+      this.spawned = this.obstacles.map(() => false);
+      this.radii = this.pos.map(() => this.sc.r);
+      this.t = 0;
+    }
+    addObstacle(p, r) { this.obstacles.push(p.slice()); this.obsR.push(r); this.spawned.push(true); }
+    goals() {
+      if (!this.sc.nearest) return this.sc.goals.slice(0, this.n);
+      return this.pos.map(p => { let best = null, bd = 1e9;
+        for (const g of this.sc.goals) { const d = norm(p[0] - g[0], p[1] - g[1]); if (d < bd) { bd = d; best = g; } } return best; });
+    }
+    gaps() {   // agent-obstacle (N x M) and agent-agent (N x N) signed gaps
+      const ao = this.pos.map((p, i) => this.obstacles.map((o, k) => norm(p[0] - o[0], p[1] - o[1]) - (this.radii[i] + this.obsR[k])));
+      const aa = this.pos.map((p, i) => this.pos.map((q, j) => i === j ? Infinity : norm(p[0] - q[0], p[1] - q[1]) - (this.radii[i] + this.radii[j])));
+      return { ao, aa };
+    }
+    step(actions, dt) {
+      for (let i = 0; i < this.n; i++) {
+        const u = [clip(actions[i][0], -1, 1), clip(actions[i][1], -1, 1)];
+        for (let d = 0; d < 2; d++) {
+          this.vel[i][d] += (this.sens * u[d] - this.damp * this.vel[i][d]) * dt;
+          this.pos[i][d] += this.vel[i][d] * dt;
+        }
+        if (this.noise > 0) { const s = this.noise * Math.sqrt(dt);
+          for (let d = 0; d < 2; d++) { this.pos[i][d] += s * this.rng.normal(); this.vel[i][d] += s * this.rng.normal(); } }
+        this.pos[i][0] = clip(this.pos[i][0], -ARENA, ARENA); this.pos[i][1] = clip(this.pos[i][1], -ARENA, ARENA);
+      }
+      this.t += dt;
+      const { ao, aa } = this.gaps();
+      const collided = this.pos.map((_, i) => ao[i].some(g => g < 0) || aa[i].some(g => g < 0));
+      const g = this.goals();
+      const dist = this.pos.map((p, i) => norm(p[0] - g[i][0], p[1] - g[i][1]));
+      return { collided, dist };
+    }
+    observations() {
+      const g = this.goals(), out = [];
+      for (let i = 0; i < this.n; i++) {
+        const p = this.pos[i], v = this.vel[i];
+        const o = [v[0], v[1], p[0], p[1], g[i][0] - p[0], g[i][1] - p[1]];
+        if (this.obsMode === "official") {
+          const m0 = this.sc.obs.length;   // the base policy only knows the original obstacles
+          for (let k = 0; k < m0; k++) o.push(this.obstacles[k][0] - p[0], this.obstacles[k][1] - p[1]);
+          for (let j = 0; j < this.n; j++) if (j !== i) o.push(this.pos[j][0] - p[0], this.pos[j][1] - p[1]);
+        } else {
+          const ob = this.obstacles.map((q, k) => ({ k, rel: [q[0] - p[0], q[1] - p[1]], gap: norm(q[0] - p[0], q[1] - p[1]) - this.obsR[k] }))
+            .sort((a, b) => a.gap - b.gap).slice(0, this.kObs);
+          for (let s = 0; s < this.kObs; s++) { const e = ob[s]; if (e) o.push(e.rel[0], e.rel[1], this.obsR[e.k], 1); else o.push(0, 0, 0, 0); }
+          const ag = [];
+          for (let j = 0; j < this.n; j++) if (j !== i) ag.push({ rel: [this.pos[j][0] - p[0], this.pos[j][1] - p[1]] });
+          ag.forEach(e => e.d = norm(e.rel[0], e.rel[1])); ag.sort((a, b) => a.d - b.d);
+          for (let s = 0; s < this.kAg; s++) { const e = ag[s]; if (e) o.push(e.rel[0], e.rel[1], 1); else o.push(0, 0, 0); }
+        }
+        out.push(o);
+      }
+      return out;
+    }
+  }
+
+  // ---- policy: list of ops from scripts/export_demo.py
+  function forward(ops, x) {
+    let h = x;
+    for (const op of ops) {
+      if (op.op === "linear") {
+        const y = new Array(op.b.length);
+        for (let r = 0; r < op.b.length; r++) { let s = op.b[r]; const w = op.W[r]; for (let c = 0; c < h.length; c++) s += w[c] * h[c]; y[r] = s; }
+        h = y;
+      } else if (op.op === "relu") h = h.map(v => v > 0 ? v : 0);
+      else if (op.op === "atanh") h = h.map((v, k) => Math.tanh(v * op.a[k]));
+    }
+    return h;
+  }
+  function policyAct(pol, obs, dt) {
+    return obs.map((o, i) => forward(pol.agents[i], o.concat([dt])).map(v => clip(v, -1, 1)));
+  }
+  function parityError(pol) {
+    let worst = 0;
+    for (const v of pol.parity) {
+      const a = policyAct(pol, v.obs, v.dt);
+      a.forEach((ai, i) => ai.forEach((x, d) => { worst = Math.max(worst, Math.abs(x - v.act[i][d])); }));
+    }
+    return worst;
+  }
+
+  // ---- U3 shield (same math as cbf_shield.py)
+  const SHIELD = { a1: 4, a2: 4, margin: 0.02, passes: 5 };
+  function shieldConstraints(env, i) {
+    const p = env.pos[i], v = env.vel[i], ri = env.radii[i], s = env.sens, dmp = env.damp, out = [];
+    const drift = [-dmp * v[0], -dmp * v[1]];
+    const add = (dp, dv, r, share, accO) => {
+      const R = ri + r + SHIELD.margin, h = dp[0] * dp[0] + dp[1] * dp[1] - R * R, hd = 2 * (dp[0] * dv[0] + dp[1] * dv[1]);
+      const a = [2 * s * dp[0], 2 * s * dp[1]];
+      const b = -(2 * (dv[0] * dv[0] + dv[1] * dv[1]) + 2 * (dp[0] * (drift[0] - accO[0]) + dp[1] * (drift[1] - accO[1]))
+        + (SHIELD.a1 + SHIELD.a2) * hd + SHIELD.a1 * SHIELD.a2 * h);
+      out.push([a, b > 0 ? share * b : b]);
+    };
+    env.obstacles.forEach((o, k) => add([p[0] - o[0], p[1] - o[1]], v, env.obsR[k], 1, [0, 0]));
+    for (let j = 0; j < env.n; j++) if (j !== i)
+      add([p[0] - env.pos[j][0], p[1] - env.pos[j][1]], [v[0] - env.vel[j][0], v[1] - env.vel[j][1]], env.radii[j], 0.5,
+        [-dmp * env.vel[j][0], -dmp * env.vel[j][1]]);
+    return out;
+  }
+  function shield(env, actions) {
+    let active = 0;
+    const out = actions.map((u0, i) => {
+      const cons = shieldConstraints(env, i); let u = u0.slice();
+      for (let pass = 0; pass < SHIELD.passes; pass++) {
+        let changed = false;
+        for (const [a, b] of cons) { const aa = a[0] * a[0] + a[1] * a[1]; if (aa < 1e-12) continue;
+          const slack = a[0] * u[0] + a[1] * u[1] - b; if (slack < 0) { u[0] += (-slack / aa) * a[0]; u[1] += (-slack / aa) * a[1]; changed = true; } }
+        u = [clip(u[0], -1, 1), clip(u[1], -1, 1)];
+        if (!changed) break;
+      }
+      if (Math.abs(u[0] - u0[0]) + Math.abs(u[1] - u0[1]) > 1e-9) active++;
+      return u;
+    });
+    return { actions: out, active };
+  }
+
+  // ---- coupled oscillator (App. C.3), K and P from the build script (scipy CARE)
+  function oscStep(x, u, dt) {
+    const k = 1.0, b = 0.5; const y = x.slice();
+    y[1] = x[1] + (-k * x[0] - b * x[1] + u[0]) * dt; y[0] = x[0] + y[1] * dt;
+    y[3] = x[3] + (-k * x[2] - b * x[3] + u[1]) * dt; y[2] = x[2] + y[3] * dt;
+    return y;
+  }
+  function oscControl(x, K, mode, alpha = 5) {
+    const A = [[0, 1, 0, 0], [-1, -0.5, 0, 0], [0, 0, 0, 1], [0, 0, -1, -0.5]];
+    const B = [[0, 0], [1, 0], [0, 0], [0, 1]];
+    const g = [-1, 0, 1, 0], h = 0.02 - (x[0] - x[2]);
+    const mv = (M, v) => M.map(r => r.reduce((s, c, j) => s + c * v[j], 0));
+    let u = [-(K[0].reduce((s, c, j) => s + c * x[j], 0)), -(K[1].reduce((s, c, j) => s + c * x[j], 0))];
+    const Ax = mv(A, x);
+    let a, bb;
+    if (mode === "first_order") { a = [0, 1].map(c => g.reduce((s, gi, r) => s + gi * B[r][c], 0)); bb = -(g.reduce((s, gi, r) => s + gi * Ax[r], 0)) - alpha * h; }
+    else { const gA = [0, 1, 2, 3].map(c => g.reduce((s, gi, r) => s + gi * A[r][c], 0));
+      a = [0, 1].map(c => gA.reduce((s, gi, r) => s + gi * B[r][c], 0));
+      bb = -(gA.reduce((s, gi, r) => s + gi * Ax[r], 0)) - 2 * alpha * gA.reduce((s, gi, r) => s + gi * x[r], 0) - alpha * alpha * h; }
+    const aa = a[0] * a[0] + a[1] * a[1];        // R-metric W = 0.01 I -> same direction as Euclidean
+    if (a[0] * u[0] + a[1] * u[1] < bb && aa > 1e-12) { const tau = (bb - (a[0] * u[0] + a[1] * u[1])) / aa; u = [u[0] + tau * a[0], u[1] + tau * a[1]]; }
+    return { u: [clip(u[0], -10, 10), clip(u[1], -10, 10)], degenerate: aa < 1e-12 };
+  }
+
+  function dirichletDts(r, n, total) {   // Gamma(1) = Exp(1), normalized
+    const e = Array.from({ length: n }, () => -Math.log(1 - r.u()));
+    const s = e.reduce((a, b) => a + b, 0); return e.map(v => v / s * total);
+  }
+
+  return { SCEN, Env, rng, forward, policyAct, parityError, shield, oscStep, oscControl, dirichletDts, clip };
+})();
+</script>
+<script>/* Presentation logic: deck navigation, interactive figures, charts from real results,
+   and the live split-screen sandbox. Data blocks are filled in by scripts/build_presentation.py. */
+"use strict";
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const readJSON = id => { try { const t = $(id).textContent.trim(); return t && !t.startsWith("/*") ? JSON.parse(t) : null; } catch (e) { return null; } };
+  const RESULTS = readJSON("#data-results") || { groups: {} };
+  const POLICIES = readJSON("#data-policies") || {};
+  const TESTS = readJSON("#data-tests");
+  const OSC = readJSON("#data-osc");
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } } };
+  const fmt = (v, d = 2) => (v == null || isNaN(v)) ? "–" : Number(v).toFixed(d);
+
+  /* ------------------------------------------------------------------ deck */
+  const slides = $$(".slide");
+  const MEMBERS = { 1: "Problem & theory", 2: "Algorithm", 3: "Environments", 4: "Tests & reproduction", 5: "EPI+ & live demo" };
+  let cur = 0;
+  const memberStart = {};
+  const hooks = {};               // slide index -> function called when shown
+  function show(i, push = true) {
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach((s, k) => s.classList.toggle("active", k === cur));
+    const s = slides[cur], m = s.dataset.member;
+    $("#member-chip").className = `chip m${m}`;
+    $("#member-chip").innerHTML = `<span class="dot"></span>Member ${m} · ${MEMBERS[m]}`;
+    $("#slide-title").textContent = s.dataset.title;
+    $("#slide-count").textContent = `${cur + 1} / ${slides.length}`;
+    $("#progress").style.width = `${(cur + 1) / slides.length * 100}%`;
+    $("#notes-title").textContent = `Presenter notes · slide ${cur + 1}: ${s.dataset.title}`;
+    $("#notes-body").textContent = $(".notes", s)?.textContent.trim() || "";
+    if (!memberStart[m]) memberStart[m] = Date.now();
+    if (push) try { history.replaceState(null, "", `#slide-${cur + 1}`); } catch (e) { /* hash blocked */ }
+    (hooks[cur] || []).forEach(f => f());
+    try { bc && bc.postMessage({ slide: cur }); } catch (e) { /* no channel */ }
+  }
+  const onShow = (sel, f) => { const i = slides.findIndex(s => s.dataset.title === sel); (hooks[i] = hooks[i] || []).push(f); };
+  $("#prev").onclick = () => show(cur - 1);
+  $("#next").onclick = () => show(cur + 1);
+  const toggleNotes = () => { const d = $("#notes-drawer"); d.hidden = !d.hidden; $("#notes-btn").setAttribute("aria-pressed", String(!d.hidden)); };
+  $("#notes-btn").onclick = toggleNotes;
+  const toggleOverview = () => { const o = $("#overview"); o.hidden = !o.hidden; };
+  $("#overview-btn").onclick = toggleOverview;
+  $("#overview-grid").innerHTML = slides.map((s, k) =>
+    `<button data-k="${k}"><span class="chip m${s.dataset.member}"><span class="dot"></span>Member ${s.dataset.member}</span><b>${k + 1}. ${s.dataset.title}</b></button>`).join("");
+  $("#overview-grid").onclick = e => { const b = e.target.closest("button"); if (b) { toggleOverview(); show(+b.dataset.k); } };
+  $("#theme-btn").onclick = () => {
+    const root = document.documentElement, dark = matchMedia("(prefers-color-scheme: dark)").matches;
+    const now = root.dataset.theme || (dark ? "dark" : "light");
+    root.dataset.theme = now === "dark" ? "light" : "dark"; store.set("theme", root.dataset.theme);
+    redrawAll();
+  };
+  if (store.get("theme")) document.documentElement.dataset.theme = store.get("theme");
+  document.addEventListener("keydown", e => {
+    if (e.target.matches("input, textarea, select")) return;
+    if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); show(cur + 1); }
+    else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); show(cur - 1); }
+    else if (e.key === "n" || e.key === "N") toggleNotes();
+    else if (e.key === "o" || e.key === "O") toggleOverview();
+    else if (e.key === "Home") show(0); else if (e.key === "End") show(slides.length - 1);
+  });
+  let bc = null;
+  try { bc = new BroadcastChannel("epiplus-deck"); bc.onmessage = e => { if (typeof e.data?.slide === "number" && e.data.slide !== cur) show(e.data.slide); }; } catch (e) { bc = null; }
+  setInterval(() => { const m = slides[cur].dataset.member, t0 = memberStart[m]; if (!t0) return;
+    const s = Math.floor((Date.now() - t0) / 1000); $("#timer").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }, 1000);
+
+  /* --------------------------------------------------------- canvas utils */
+  function fitCanvas(c) {
+    const r = c.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const ctx = c.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w: r.width, h: r.height };
+  }
+  function drawScene(c, env, o = {}) {
+    const { ctx, w, h } = fitCanvas(c);
+    const S = Math.min(w, h) / 2.12, cx = w / 2, cy = h / 2;
+    const X = x => cx + x * S, Y = y => cy - y * S;
+    ctx.fillStyle = css("--panel"); ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = css("--line"); ctx.lineWidth = 1;
+    for (let g = -1; g <= 1.001; g += 0.25) { ctx.beginPath(); ctx.moveTo(X(g), Y(-1)); ctx.lineTo(X(g), Y(1)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(X(-1), Y(g)); ctx.lineTo(X(1), Y(g)); ctx.stroke(); }
+    ctx.strokeStyle = css("--muted"); ctx.strokeRect(X(-1), Y(1), 2 * S, 2 * S);
+    env.obstacles.forEach((p, k) => {
+      ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), env.obsR[k] * S, 0, 7);
+      ctx.fillStyle = env.spawned[k] ? css("--plus") : css("--muted"); ctx.globalAlpha = env.spawned[k] ? 0.35 : 0.28; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = env.spawned[k] ? css("--plus") : css("--muted"); ctx.lineWidth = env.spawned[k] ? 2 : 1.2; ctx.stroke();
+    });
+    const goals = env.goals();
+    (env.sc.nearest ? env.sc.goals : goals).forEach(g => { ctx.beginPath(); ctx.arc(X(g[0]), Y(g[1]), 6, 0, 7); ctx.strokeStyle = css("--safe"); ctx.lineWidth = 2; ctx.stroke();
+      ctx.beginPath(); ctx.arc(X(g[0]), Y(g[1]), 2, 0, 7); ctx.fillStyle = css("--safe"); ctx.fill(); });
+    const col = o.color || css("--epi");
+    if (o.trails) o.trails.forEach(tr => { ctx.beginPath(); tr.forEach((p, k) => k ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1])));
+      ctx.strokeStyle = col; ctx.globalAlpha = 0.45; ctx.lineWidth = 1.6; ctx.stroke(); ctx.globalAlpha = 1; });
+    env.pos.forEach((p, i) => {
+      const r = Math.max(env.radii[i] * S, 4);
+      ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), r, 0, 7); ctx.fillStyle = col; ctx.fill();
+      if (o.hit && o.hit[i]) { ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), r + 6, 0, 7); ctx.strokeStyle = css("--bad"); ctx.lineWidth = 2.5; ctx.stroke(); }
+      if (o.shielded && o.shielded[i]) { ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), r + 3, 0, 7); ctx.setLineDash([3, 3]); ctx.strokeStyle = css("--safe"); ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]); }
+    });
+    return { S, cx, cy };
+  }
+  const toWorld = (c, e) => { const r = c.getBoundingClientRect(), S = Math.min(r.width, r.height) / 2.12;
+    return [(e.clientX - r.left - r.width / 2) / S, -(e.clientY - r.top - r.height / 2) / S]; };
+
+  /* ------------------------------------------------------- policy helpers */
+  const polKey = (tag, sc) => POLICIES[`${tag}_${sc}`];
+  const parity = {};
+  for (const [k, p] of Object.entries(POLICIES)) { try { parity[k] = SIM.parityError(p); } catch (e) { parity[k] = NaN; } }
+  function goalSeek(env) {           // fallback only when no trained policy is embedded (marked in the HUD)
+    const g = env.goals(); return env.pos.map((p, i) => { const d = [g[i][0] - p[0] - 0.5 * env.vel[i][0], g[i][1] - p[1] - 0.5 * env.vel[i][1]];
+      const n = Math.hypot(...d) || 1; return [d[0] / n, d[1] / n].map(v => SIM.clip(v * 1.2, -1, 1)); });
+  }
+
+  /* --------------------------------------------------------------- hero */
+  (() => {
+    const c = $("#hero-canvas"); const sc = "formation";
+    const pol = polKey("epiplus", sc) || polKey("epi", sc);
+    $("#hero-hud").textContent = pol ? `Formation · trained ${pol.tag === "epiplus" ? "EPI+" : "EPI"} policy (seed ${pol.run.split("_s").pop()})` : "Formation · policy weights not embedded yet";
+    let env = new SIM.Env(sc, { obsMode: pol ? pol.obs_mode : "official", seed: 3 }), trails = env.pos.map(p => [p.slice()]), steps = 0, hit = [];
+    const shieldOn = pol && pol.tag === "epiplus";
+    function tick() {
+      if (slides[cur] === c.closest(".slide")) {
+        const dt = 0.1, obs = env.observations();
+        let a = pol ? SIM.policyAct(pol, obs, dt) : goalSeek(env);
+        if (shieldOn) a = SIM.shield(env, a).actions;
+        hit = env.step(a, dt).collided; env.pos.forEach((p, i) => { trails[i].push(p.slice()); if (trails[i].length > 60) trails[i].shift(); });
+        if (++steps > 80) { env = new SIM.Env(sc, { obsMode: pol ? pol.obs_mode : "official", seed: 3 + steps }); trails = env.pos.map(p => [p.slice()]); steps = 0; }
+        drawScene(c, env, { color: css(pol && pol.tag === "epiplus" ? "--plus" : "--epi"), trails, hit });
+      }
+      requestAnimationFrame(() => setTimeout(tick, 50));
+    }
+    tick();
+  })();
+
+  /* ------------------------------------------------------ epigraph plot */
+  const epi = (() => {
+    const c = $("#epi-plot"), zS = $("#z-slider"), pen = $("#show-penalty");
+    const vret = x => 1.6 * Math.abs(x - 0.85) + 0.15;                      // cost-to-go, goal at x = 0.85
+    const vcons = x => 0.9 * Math.exp(-((x + 0.1) ** 2) / 0.05) - 0.45;     // worst future gap, obstacle near x = -0.1
+    function draw() {
+      const z = +zS.value; $("#z-out").textContent = z.toFixed(2);
+      const { ctx, w, h } = fitCanvas(c), pad = 34;
+      const X = x => pad + (x + 1) / 2 * (w - 2 * pad), Y = y => h - pad - (y + 0.8) / 4.0 * (h - 2 * pad);
+      ctx.fillStyle = css("--panel"); ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = css("--line"); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(pad, Y(0)); ctx.lineTo(w - pad, Y(0)); ctx.stroke();
+      ctx.fillStyle = css("--muted"); ctx.font = `11px ${css("--f-mono")}`; ctx.fillText("0", 8, Y(0) + 4); ctx.fillText("position along the path", w / 2 - 70, h - 8);
+      // obstacle band
+      ctx.fillStyle = css("--bad"); ctx.globalAlpha = 0.08; ctx.fillRect(X(-0.25), pad / 2, X(0.05) - X(-0.25), h - pad * 1.5); ctx.globalAlpha = 1;
+      const line = (f, col, wdt = 2, dash = []) => { ctx.beginPath(); for (let i = 0; i <= 300; i++) { const x = -1 + 2 * i / 300; const y = f(x);
+        i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)); } ctx.strokeStyle = col; ctx.lineWidth = wdt; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]); };
+      line(x => vret(x) - z, css("--epi"), 1.6, [5, 4]);
+      line(vcons, css("--safe"), 1.6, [5, 4]);
+      if (pen.checked) line(x => vret(x) + (x > -0.25 && x < 0.05 ? 2.2 : 0) - z, css("--bad"), 2);
+      // epigraph with branch coloring
+      for (let i = 0; i < 300; i++) { const x0 = -1 + 2 * i / 300, x1 = -1 + 2 * (i + 1) / 300;
+        const f = x => Math.max(vcons(x), vret(x) - z), ret = vret(x0) - z > vcons(x0);
+        ctx.beginPath(); ctx.moveTo(X(x0), Y(f(x0))); ctx.lineTo(X(x1), Y(f(x1))); ctx.strokeStyle = css("--plus"); ctx.lineWidth = ret ? 3.2 : 4.5; ctx.stroke(); }
+      ctx.fillStyle = css("--muted"); ctx.fillText("obstacle", X(-0.22), pad / 2 + 10);
+    }
+    zS.oninput = draw; pen.onchange = draw; onShow("Epigraph form", draw);
+    return { draw };
+  })();
+
+  /* ------------------------------------------------------- 3D surface */
+  const surf = (() => {
+    const box = $("#surf-box"), c = $("#surf-canvas");
+    if (typeof THREE === "undefined") { $("#surf-hud").textContent = "3D library could not load (offline?)"; return { draw() {} }; }
+    const renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true });
+    const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 50);
+    let theta = 0.9, phi = 0.95, radius = 4.2, mode = "epi";
+    const N = 90, geo = new THREE.PlaneGeometry(2, 2, N, N); geo.rotateX(-Math.PI / 2);
+    const sc = SIM.SCEN.formation, goal = sc.goals[1], obs = sc.obs, R = sc.obsR, ra = sc.r;
+    const val = (x, y) => {
+      const dist = Math.hypot(x - goal[0], y - goal[1]);
+      let worst = -Infinity; obs.forEach((o, k) => { worst = Math.max(worst, ra + R[k] - Math.hypot(x - o[0], y - o[1])); });
+      if (mode === "pen") return 0.45 * dist + (worst > 0 ? 1.0 : 0);
+      const vcons = 2.2 * worst + 0.25;                                       // smooth, rises toward obstacles
+      return Math.max(0.45 * dist, vcons + 0.45 * dist * 0.4);
+    };
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05, side: THREE.DoubleSide, flatShading: false });
+    const mesh = new THREE.Mesh(geo, mat); scene.add(mesh);
+    const wire = new THREE.LineSegments(new THREE.WireframeGeometry(geo), new THREE.LineBasicMaterial({ transparent: true, opacity: 0.12 }));
+    scene.add(wire);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.55)); const dl = new THREE.DirectionalLight(0xffffff, 0.8); dl.position.set(2, 4, 1); scene.add(dl);
+    const goalM = new THREE.Mesh(new THREE.SphereGeometry(0.04, 16, 16), new THREE.MeshBasicMaterial()); scene.add(goalM);
+    function rebuild() {
+      const pos = geo.attributes.position, cols = new Float32Array(pos.count * 3);
+      const lo = new THREE.Color(css("--epi")), hi = new THREE.Color(css("--plus")), wall = new THREE.Color(css("--bad"));
+      for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = -pos.getZ(i), v = val(x, y);
+        pos.setY(i, v * 0.9); const t = Math.min(1, v / 1.2); const col = (mode === "pen" && v > 0.45 * Math.hypot(x - goal[0], y - goal[1]) + 0.5) ? wall : lo.clone().lerp(hi, t);
+        cols.set([col.r, col.g, col.b], i * 3); }
+      pos.needsUpdate = true; geo.setAttribute("color", new THREE.BufferAttribute(cols, 3)); geo.computeVertexNormals();
+      wire.geometry.dispose(); wire.geometry = new THREE.WireframeGeometry(geo); wire.material.color = new THREE.Color(css("--ink"));
+      goalM.material.color = new THREE.Color(css("--safe")); goalM.position.set(goal[0], val(goal[0], goal[1]) * 0.9 + 0.05, -goal[1]);
+      $("#surf-hud").textContent = mode === "epi" ? "epigraph value Ṽ (smooth)" : "penalty value (walls at obstacles)";
+      draw();
+    }
+    function draw() {
+      const r = box.getBoundingClientRect(); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(r.width, r.height, false);
+      cam.aspect = r.width / Math.max(1, r.height); cam.updateProjectionMatrix();
+      cam.position.set(radius * Math.sin(phi) * Math.cos(theta), radius * Math.cos(phi), radius * Math.sin(phi) * Math.sin(theta)); cam.lookAt(0, 0.3, 0);
+      renderer.render(scene, cam);
+    }
+    let drag = null;
+    c.addEventListener("pointerdown", e => { drag = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); });
+    c.addEventListener("pointermove", e => { if (!drag) return; theta += (e.clientX - drag[0]) * 0.01; phi = Math.max(0.2, Math.min(1.45, phi - (e.clientY - drag[1]) * 0.01)); drag = [e.clientX, e.clientY]; draw(); });
+    c.addEventListener("pointerup", () => drag = null);
+    c.addEventListener("wheel", e => { e.preventDefault(); radius = Math.max(2.4, Math.min(7, radius + e.deltaY * 0.003)); draw(); }, { passive: false });
+    $("#surf-epi").onclick = () => { mode = "epi"; $("#surf-epi").classList.add("on"); $("#surf-pen").classList.remove("on"); rebuild(); };
+    $("#surf-pen").onclick = () => { mode = "pen"; $("#surf-pen").classList.add("on"); $("#surf-epi").classList.remove("on"); rebuild(); };
+    let auto = true; c.addEventListener("pointerdown", () => auto = false);
+    (function spin() { if (auto && slides[cur] === box.closest(".slide")) { theta += 0.003; draw(); } requestAnimationFrame(spin); })();
+    onShow("Value landscape in 3D", rebuild);
+    return { draw: rebuild };
+  })();
+
+  /* --------------------------------------------------------- pipeline */
+  (() => {
+    const svg = $("#pipeline");
+    const nodes = [
+      { id: "roll", x: 10, y: 120, t: "Rollout", s: "50 steps, irregular Δt", d: `<h3>Data collection</h3><p class="small">Each agent acts from its own observation and Δt; the environment integrates the continuous-time physics for that Δt. One episode of 50 decisions (T = 5 s) is one batch.</p><div class="eq"><math display="block"><msub><mi>u</mi><mi>i</mi></msub><mo>∼</mo><msub><mi>π</mi><msub><mi>θ</mi><mi>i</mi></msub></msub><mo>(</mo><mo>·</mo><mo>|</mo><msub><mi>o</mi><mi>i</mi></msub><mo>,</mo><mi>Δ</mi><msub><mi>t</mi><mi>k</mi></msub><mo>)</mo></math></div>` },
+      { id: "outer", x: 165, y: 40, t: "Outer step", s: "z* (Eq. 8)", d: `<h3>Outer optimization</h3><p class="small">For every state, the smallest budget z that keeps the epigraph value non-positive. Feasible states give z* = V<sub>ret</sub>; infeasible ones sit at z<sub>max</sub>. Networks stay z-independent, so execution needs no root-finding.</p>` },
+      { id: "model", x: 165, y: 200, t: "Models", s: "f, l, c (Eq. 17)", d: `<h3>Dynamics and cost models</h3><p class="small">Supervised regression on observed transitions, from a replay buffer (F6). The actor plans through these models, so their action Jacobians must be right.</p><div class="eq"><math display="block"><msub><mi>L</mi><mtext>dyn</mtext></msub><mo>=</mo><msup><mrow><mo>‖</mo><msub><mi>f</mi><mi>ξ</mi></msub><mo>(</mo><mi>x</mi><mo>,</mo><mi>u</mi><mo>,</mo><mi>Δ</mi><mi>t</mi><mo>)</mo><mo>−</mo><msup><mi>x</mi><mo>′</mo></msup><mo>‖</mo></mrow><mn>2</mn></msup></math></div>` },
+      { id: "critic", x: 360, y: 120, t: "Critic", s: "res + tgt + VGI", d: `<h3>Inner optimization</h3><p class="small">Return and constraint critics trained jointly with three losses: HJB residual (Eq. 10), rollout target (Eq. 11), value-gradient iteration (Eq. 12). The constraint critic gets 10 extra regression steps per update.</p>` },
+      { id: "actor", x: 560, y: 120, t: "Actor", s: "Hamiltonian (Eq. 18)", d: `<h3>Actor update</h3><p class="small">Each agent's policy minimizes the epigraph Hamiltonian evaluated with the learned dynamics and cost models, using the critic's state gradient as the costate. Our oracle test (F7) showed this step works when the critic gradient is right.</p>` },
+    ];
+    const W = 170, H = 62;
+    const edges = [["roll", "outer"], ["roll", "model"], ["outer", "critic"], ["model", "critic"], ["critic", "actor"], ["model", "actor"]];
+    const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+    let html = `<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color:var(--muted)"/></marker></defs>`;
+    edges.forEach(([a, b]) => { const A = byId[a], B = byId[b]; html += `<path class="edge" d="M${A.x + W - 4},${A.y + H / 2} C${A.x + W + 40},${A.y + H / 2} ${B.x - 40},${B.y + H / 2} ${B.x},${B.y + H / 2}"/>`; });
+    html += `<path class="edge" d="M${byId.actor.x + W / 2},${byId.actor.y + H} C${byId.actor.x + W / 2},290 ${byId.roll.x + W / 2},290 ${byId.roll.x + W / 2},${byId.roll.y + H + 4}"/><text class="lbl" x="300" y="284">next episode with the updated policy</text>`;
+    nodes.forEach(n => { html += `<g class="node" data-id="${n.id}" tabindex="0" role="button"><rect x="${n.x}" y="${n.y}" width="${W - 20}" height="${H}" rx="9"/><text x="${n.x + 12}" y="${n.y + 26}">${n.t}</text><text class="sub" x="${n.x + 12}" y="${n.y + 45}">${n.s}</text></g>`; });
+    svg.innerHTML = html;
+    const pick = id => { $$(".node", svg).forEach(g => g.classList.toggle("sel", g.dataset.id === id)); $("#pipe-detail").innerHTML = byId[id].d; };
+    svg.addEventListener("click", e => { const g = e.target.closest(".node"); if (g) pick(g.dataset.id); });
+    svg.addEventListener("keydown", e => { const g = e.target.closest(".node"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(g.dataset.id); } });
+    pick("critic");
+  })();
+
+  /* ----------------------------------------------- scenarios + dt hist */
+  let dtChart = null;
+  (() => {
+    const c = $("#scen-canvas"), sel = $("#scen-pick");
+    const draw = () => drawScene(c, new SIM.Env(sel.value, { seed: 2 }), {});
+    sel.onchange = draw; onShow("Environments", () => { draw(); drawDt(); });
+    const r = SIM.rng(11);
+    function drawDt() {
+      if (typeof Chart === "undefined") return;
+      const dts = SIM.dirichletDts(r, 50, 5.0), edges = Array.from({ length: 13 }, (_, k) => k * 0.03), cnt = new Array(12).fill(0);
+      dts.forEach(d => { const k = Math.min(11, Math.floor(d / 0.03)); cnt[k]++; });
+      const data = { labels: edges.slice(0, 12).map(e => e.toFixed(2)), datasets: [{ data: cnt, backgroundColor: css("--m3"), borderRadius: 3 }] };
+      if (dtChart) { dtChart.data = data; dtChart.update(); return; }
+      dtChart = new Chart($("#dt-hist"), { type: "bar", data, options: chartOpts({ x: "Δt (s)", y: "count", legend: false }) });
+    }
+    $("#dt-resample").onclick = drawDt;
+  })();
+
+  /* ---------------------------------------------------------- charts */
+  function chartOpts({ x, y, legend = true, yMin, yMax }) {
+    const ink = css("--muted"), grid = css("--line");
+    return { responsive: true, maintainAspectRatio: false, animation: false,
+      plugins: { legend: { display: legend, labels: { color: css("--ink"), boxWidth: 14, font: { family: css("--f-body") } } },
+        tooltip: { callbacks: {} } },
+      scales: { x: { title: { display: !!x, text: x, color: ink }, ticks: { color: ink, maxTicksLimit: 8 }, grid: { color: grid } },
+        y: { title: { display: !!y, text: y, color: ink }, ticks: { color: ink }, grid: { color: grid }, min: yMin, max: yMax } } };
+  }
+  const METHOD = { epi: ["EPI (ours, reproduced)", "--epi"], noepi: ["w/o epigraph (penalty)", "--muted"], mappolag: ["MAPPO-Lagrangian", "--m2"],
+    epiplus: ["EPI+ (ours)", "--plus"], epistress: ["EPI", "--epi"] };
+  const G = RESULTS.groups || {};
+  const grp = (m, sc) => G[`${m}|${sc}`];
+  const pendingHTML = (what) => `<div class="pending"><strong>Results are still training</strong><span class="small">${what} are trained on Kaggle (3 seeds each). This panel fills in automatically when the page is rebuilt with the finished runs.</span></div>`;
+
+  /* --- oscillator */
+  let oscChart = null;
+  (() => {
+    const ids = ["osc-gap", "osc-v1", "osc-v2"];
+    function run() {
+      ids.forEach(id => $(`#${id}-out`).textContent = (+$(`#${id}`).value).toFixed(2));
+      if (!OSC || typeof Chart === "undefined") return;
+      const gap = +$("#osc-gap").value, v1 = +$("#osc-v1").value, v2 = +$("#osc-v2").value;
+      const sim = mode => { let x = [0.5 - gap, v1, 0.5, v2]; const out = [x[0] - x[2]];
+        for (let k = 0; k < 30; k++) { const { u } = SIM.oscControl(x, OSC.K, mode, 5); x = SIM.oscStep(x, u, 0.05); out.push(x[0] - x[2]); } return out; };
+      const t = Array.from({ length: 31 }, (_, k) => (k * 0.05).toFixed(2));
+      const data = { labels: t, datasets: [
+        { label: "paper first-order CBF", data: sim("first_order"), borderColor: css("--bad"), pointRadius: 0, borderWidth: 2 },
+        { label: "our high-order CBF", data: sim("hocbf"), borderColor: css("--safe"), pointRadius: 0, borderWidth: 2 },
+        { label: "limit 0.02", data: t.map(() => 0.02), borderColor: css("--muted"), borderDash: [5, 4], pointRadius: 0, borderWidth: 1.2 }] };
+      if (oscChart) { oscChart.data = data; oscChart.update(); }
+      else oscChart = new Chart($("#osc-plot"), { type: "line", data, options: chartOpts({ x: "time (s)", y: "x₁ − x₂", legend: false }) });
+    }
+    ids.forEach(id => $(`#${id}`).oninput = run); onShow("Oscillator ground truth", run); run();
+  })();
+
+  /* --- tests */
+  (() => {
+    const list = $("#testlist"), f = $("#test-filter");
+    if (!TESTS || !TESTS.cases) { list.innerHTML = pendingHTML("The pytest report"); return; }
+    const pass = TESTS.cases.filter(t => t.status === "pass").length;
+    $("#test-summary").textContent = `${pass} / ${TESTS.cases.length} passed · ${TESTS.time}s`;
+    $("#test-source").textContent = TESTS.source || "";
+    const render = () => { const q = f.value.toLowerCase();
+      list.innerHTML = TESTS.cases.filter(t => !q || (t.file + t.name).toLowerCase().includes(q)).map(t =>
+        `<div class="t"><span class="s ${t.status}">${t.status === "pass" ? "✓" : "✗"}</span><span class="n">${t.file.replace("tests/", "")}::${t.name}</span><span class="d">${t.time}s</span></div>`).join(""); };
+    f.oninput = render; render();
+  })();
+
+  /* --- live code */
+  (() => {
+    const DEFAULT = `// Project u onto the half-spaces a . u >= b, then clip to the actuator box.
+// cons: array of [a, b] with a = [ax, ay]. Returns the filtered action.
+function project(u0, cons, passes = 5) {
+  let u = u0.slice();
+  for (let pass = 0; pass < passes; pass++) {
+    let changed = false;
+    for (const [a, b] of cons) {
+      const aa = a[0] * a[0] + a[1] * a[1];
+      if (aa < 1e-12) continue;
+      const slack = a[0] * u[0] + a[1] * u[1] - b;
+      if (slack < 0) {              // violated: move along a by the missing amount
+        u[0] += (-slack / aa) * a[0];
+        u[1] += (-slack / aa) * a[1];
+        changed = true;
+      }
+    }
+    u = [Math.max(-1, Math.min(1, u[0])), Math.max(-1, Math.min(1, u[1]))];
+    if (!changed) break;
+  }
+  return u;
+}`;
+    const ed = $("#code-edit"); ed.value = DEFAULT;
+    $("#code-reset").onclick = () => { ed.value = DEFAULT; };
+    $("#code-break").onclick = () => { ed.value = ed.value.replace("u[0] += (-slack / aa) * a[0];", "u[0] -= (-slack / aa) * a[0];"); };
+    function runTests() {
+      const out = [];
+      let project;
+      try { project = new Function(`${ed.value}; return project;`)(); } catch (e) { $("#code-results").innerHTML = `<div class="t"><span class="s fail">✗</span><span class="n">code does not parse: ${e.message}</span><span></span></div>`; return; }
+      const T = (name, f) => { try { const ok = f(); out.push([name, ok === true, ok === true ? "" : String(ok)]); } catch (e) { out.push([name, false, e.message]); } };
+      T("safe action is unchanged", () => { const u = project([0.3, -0.2], [[[1, 0], -1], [[0, 1], -1]]); return Math.abs(u[0] - 0.3) + Math.abs(u[1] + 0.2) < 1e-9 || `got ${u}`; });
+      T("output satisfies a feasible constraint", () => { const u = project([-0.5, 0], [[[1, 0], 0.2]]); return u[0] >= 0.2 - 1e-9 || `a.u = ${u[0].toFixed(3)} < 0.2`; });
+      T("stays inside the actuator box", () => { const u = project([0.9, 0.9], [[[1, 1], 3]]); return (Math.abs(u[0]) <= 1 && Math.abs(u[1]) <= 1) || `got ${u}`; });
+      T("head-on approach never collides (CT-MPE, 60 steps)", () => {
+        const env = new SIM.Env("target", { seed: 1 }); env.pos[0] = [0.5, 0.2]; env.pos[1] = [-0.9, -0.9];
+        for (let k = 0; k < 60; k++) { const cons = SIM_SHIELD_CONS(env, 0); const a = [project([0, 1], cons), [0, 0]]; const r = env.step(a, 0.05); if (r.collided[0]) return `collided at step ${k}`; }
+        return true; });
+      $("#code-results").innerHTML = out.map(([n, ok, msg]) => `<div class="t"><span class="s ${ok ? "pass" : "fail"}">${ok ? "✓" : "✗"}</span><span class="n">${n}${msg ? ` — ${msg}` : ""}</span><span></span></div>`).join("");
+    }
+    $("#code-run").onclick = runTests; onShow("Live code", runTests);
+  })();
+  function SIM_SHIELD_CONS(env, i) {   // constraint builder shared with the shield
+    const res = []; const p = env.pos[i], v = env.vel[i], s = env.sens, d = env.damp;
+    env.obstacles.forEach((o, k) => { const dp = [p[0] - o[0], p[1] - o[1]], R = env.radii[i] + env.obsR[k] + 0.02;
+      const h = dp[0] ** 2 + dp[1] ** 2 - R * R, hd = 2 * (dp[0] * v[0] + dp[1] * v[1]);
+      res.push([[2 * s * dp[0], 2 * s * dp[1]], -(2 * (v[0] ** 2 + v[1] ** 2) + 2 * (dp[0] * -d * v[0] + dp[1] * -d * v[1]) + 8 * hd + 16 * h)]); });
+    return res;
+  }
+
+  /* --- reproduction */
+  let repChart = null;
+  (() => {
+    const scs = [...new Set(Object.keys(G).filter(k => /^(epi|noepi|mappolag)\|/.test(k)).map(k => k.split("|")[1]))];
+    const sel = $("#rep-scen"), met = $("#rep-metric");
+    sel.innerHTML = (scs.length ? scs : ["formation", "target", "corridor"]).map(s => `<option>${s}</option>`).join("");
+    function draw() {
+      const sc = sel.value, meths = ["epi", "noepi", "mappolag"].filter(m => grp(m, sc));
+      if (!meths.length) { $("#rep-table").innerHTML = pendingHTML("The main reproduction runs"); if (repChart) { repChart.destroy(); repChart = null; } return; }
+      const ds = meths.map(m => { const g = grp(m, sc); return { label: METHOD[m][0], data: g.curve.episode.map((e, k) => ({ x: e, y: g.curve[met.value][k] })),
+        borderColor: css(METHOD[m][1]), pointRadius: 0, borderWidth: 2, tension: 0.2 }; });
+      const yl = { mean_dist: "mean distance to goal", violated: "fraction of episodes with a collision", reward: "cumulative reward" }[met.value];
+      if (repChart) repChart.destroy();
+      repChart = new Chart($("#rep-curve"), { type: "line", data: { datasets: ds }, options: { ...chartOpts({ x: "training episode", y: yl }), parsing: false,
+        scales: { ...chartOpts({ x: "training episode", y: yl }).scales, x: { type: "linear", ...chartOpts({ x: "training episode" }).scales.x } } } });
+      $("#rep-table").innerHTML = `<table><tr><th>Method</th><th class="num">violation rate</th><th class="num">distance</th><th class="num">reward</th></tr>${meths.map(m => { const g = grp(m, sc);
+        return `<tr><td><span style="color:${css(METHOD[m][1])}">●</span> ${METHOD[m][0]}</td><td class="num">${fmt(g.violation_rate.mean)} ± ${fmt(g.violation_rate.std)}</td><td class="num">${fmt(g.mean_dist.mean, 3)} ± ${fmt(g.mean_dist.std, 3)}</td><td class="num">${fmt(g.reward.mean, 1)}</td></tr>`; }).join("")}</table>
+        <p class="xs muted">Final evaluation, 100 held-out episodes per seed, mean ± std over ${grp(meths[0], sc).seeds.length} seeds.</p>`;
+    }
+    sel.onchange = draw; met.onchange = draw; onShow("Reproduction results", draw);
+  })();
+
+  /* --- EPI+ results */
+  let plusChart = null;
+  (() => {
+    const view = $("#plus-view"), met = $("#plus-metric");
+    const scs = ["formation", "target", "corridor"];
+    function series(base, plus, settings, labels) {
+      const val = (m, sc, st) => grp(m, sc)?.stress?.[st]?.[met.value]?.mean;
+      const out = [];
+      for (const sc of scs) { if (!grp(base, sc)?.stress && !grp(plus, sc)?.stress) continue;
+        out.push({ sc, base: settings.map(s => val(base, sc, s)), plus: settings.map(s => val(plus, sc, s)), labels }); }
+      return out;
+    }
+    function draw() {
+      const v = view.value; let labels, ds = [], note = "";
+      const ylab = met.value === "violation_rate" ? "violation rate" : "mean distance to goal";
+      if (v === "ablation") {
+        const ks = ["up_epi", "up_u1", "up_u2", "up_u4", "up_plus"], names = ["EPI", "+U1", "+U2", "+U4", "EPI+ (all)"];
+        const settings = ["standard", "spawn", "dt_0.2", "noise_0.6"], sl = ["standard", "spawn", "Δt = 0.2", "noise 0.6"];
+        if (!ks.some(k => grp(k, "formation")?.stress)) { $("#plus-notes").innerHTML = pendingHTML("The ablation runs"); if (plusChart) { plusChart.destroy(); plusChart = null; } return; }
+        labels = sl; const cols = ["--epi", "--m2", "--m3", "--m4", "--plus"];
+        ds = ks.map((k, j) => ({ label: names[j], data: settings.map(s => grp(k, "formation")?.stress?.[s]?.[met.value]?.mean ?? null), backgroundColor: css(cols[j]), borderRadius: 3 }));
+        note = "Each upgrade trained alone on Formation for 10k episodes, then evaluated under each stress test.";
+      } else {
+        const map = { spawn: [["standard", "spawn", "spawn_shield"], ["standard", "obstacle spawned", "spawned + shield"]],
+          dt: [["dt_0.03", "dt_0.05", "dt_0.1", "dt_0.15", "dt_0.2"], ["Δt 0.03", "0.05", "0.1", "0.15", "0.2"]],
+          noise: [["standard", "noise_0.3", "noise_0.6", "noise_1.0"], ["no noise", "σ 0.3", "σ 0.6", "σ 1.0"]],
+          shield: [["standard", "shield"], ["shield off", "shield on"]] }[v];
+        const s = series("epistress", "epiplus", map[0], map[1]);
+        if (!s.length) { $("#plus-notes").innerHTML = pendingHTML("The EPI and EPI+ stress tests"); if (plusChart) { plusChart.destroy(); plusChart = null; } return; }
+        labels = s.flatMap(r => r.labels.map(l => `${r.sc} · ${l}`));
+        ds = [{ label: "EPI", data: s.flatMap(r => r.base), backgroundColor: css("--epi"), borderRadius: 3 },
+              { label: "EPI+", data: s.flatMap(r => r.plus), backgroundColor: css("--plus"), borderRadius: 3 }];
+        note = { spawn: "An obstacle appears on an agent's path between steps 10 and 25. The base policy's observation has no slot for it.",
+          dt: "The policy is run with a fixed decision interval for the same 5 s of physical time (paper Fig. 12 setting).",
+          noise: "Process noise added to the dynamics at test time (paper App. D.2 setting). U1 targets this.",
+          shield: "The same trained policies, with and without the execution-time CBF shield." }[v];
+      }
+      if (plusChart) plusChart.destroy();
+      plusChart = new Chart($("#plus-chart"), { type: "bar", data: { labels, datasets: ds }, options: chartOpts({ y: ylab, yMin: 0 }) });
+      $("#plus-notes").innerHTML = `<h3>Reading this chart</h3><p class="small">${note}</p><p class="small muted">Lower is better. Bars are means over 3 seeds × 100 held-out episodes.</p>`;
+    }
+    view.onchange = draw; met.onchange = draw; onShow("EPI+ results", draw);
+  })();
+
+  /* --- final table */
+  (() => {
+    const rows = ["formation", "target", "corridor"].map(sc => [sc, grp("epistress", sc) || grp("epi", sc), grp("epiplus", sc)]).filter(r => r[1] || r[2]);
+    if (!rows.length) { $("#final-table").innerHTML = pendingHTML("The headline EPI vs EPI+ numbers"); return; }
+    const cell = (g, k, st, d = 2) => { const v = st ? g?.stress?.[st]?.[k]?.mean : g?.[k]?.mean; return fmt(v, d); };
+    $("#final-table").innerHTML = `<h3>Headline numbers (mean over seeds, 100 held-out episodes)</h3><div class="table-wrap"><table>
+      <tr><th>Scenario</th><th class="num">EPI viol.</th><th class="num">EPI+ viol.</th><th class="num">EPI viol. with spawn</th><th class="num">EPI+ viol. with spawn</th><th class="num">EPI dist.</th><th class="num">EPI+ dist.</th></tr>
+      ${rows.map(([sc, a, b]) => `<tr><td>${sc}</td><td class="num">${cell(a, "violation_rate")}</td><td class="num">${cell(b, "violation_rate", "shield")}</td><td class="num">${cell(a, "violation_rate", "spawn")}</td><td class="num">${cell(b, "violation_rate", "spawn_shield")}</td><td class="num">${cell(a, "mean_dist", null, 3)}</td><td class="num">${cell(b, "mean_dist", "shield", 3)}</td></tr>`).join("")}
+    </table></div><p class="xs muted">EPI+ numbers are with the shield on, as deployed.</p>`;
+  })();
+
+  /* ---------------------------------------------------------- sandbox */
+  (() => {
+    const L = $("#sb-left"), R = $("#sb-right");
+    const scs = Object.keys(POLICIES).filter(k => k.startsWith("epi_")).map(k => k.slice(4)).filter(sc => POLICIES[`epiplus_${sc}`]);
+    const sel = $("#sb-scen"); sel.innerHTML = (scs.length ? scs : ["formation"]).map(s => `<option>${s}</option>`).join("");
+    const parts = [];
+    Object.entries(parity).forEach(([k, e]) => parts.push(`${k}: max |JS − PyTorch| = ${isFinite(e) ? e.toExponential(1) : "n/a"}`));
+    $("#sb-parity").textContent = parts.length ? `Policy check on load (exported test vectors): ${parts.join(" · ")}` : "Trained policy weights are not embedded in this build yet, so both sides run a simple goal-seeking controller.";
+    let st, playing = true, seed = 5, lastAuto = -1;
+    function mk() {
+      const sc = sel.value, pe = polKey("epi", sc), pp = polKey("epiplus", sc);
+      const noise = +$("#sb-noise").value;
+      st = { sc, pe, pp, t: 0, steps: 0,
+        L: { env: new SIM.Env(sc, { obsMode: pe ? pe.obs_mode : "official", noise, seed }), trails: [], hits: 0, hitNow: [], dist: 0, n: 0, shield: [] },
+        R: { env: new SIM.Env(sc, { obsMode: pp ? pp.obs_mode : "knn", noise, seed }), trails: [], hits: 0, hitNow: [], dist: 0, n: 0, shield: [], interventions: 0 } };
+      for (const s of [st.L, st.R]) s.trails = s.env.pos.map(p => [p.slice()]);
+      lastAuto = -1;
+    }
+    function stepSide(s, pol, useShield) {
+      const dt = +$("#sb-dt").value, obs = s.env.observations();
+      let a = pol ? SIM.policyAct(pol, obs, dt) : goalSeek(s.env);
+      s.shield = s.env.pos.map(() => false);
+      if (useShield) { const before = a.map(x => x.slice()); const r = SIM.shield(s.env, a); a = r.actions; s.interventions = (s.interventions || 0) + r.active;
+        s.shield = a.map((x, i) => Math.abs(x[0] - before[i][0]) + Math.abs(x[1] - before[i][1]) > 1e-9); }
+      const r = s.env.step(a, dt);
+      s.hitNow = r.collided; s.hits += r.collided.filter(Boolean).length; s.dist += r.dist.reduce((x, y) => x + y, 0) / r.dist.length; s.n++;
+      s.env.pos.forEach((p, i) => { s.trails[i].push(p.slice()); if (s.trails[i].length > 80) s.trails[i].shift(); });
+    }
+    const statHTML = (s, extra) => `<div class="stat ${s.hits ? "alert" : "ok"}"><b>${s.hits}</b><span>collision steps</span></div>
+      <div class="stat"><b>${fmt(s.n ? s.dist / s.n : 0, 3)}</b><span>mean distance</span></div>
+      <div class="stat"><b>${fmt(s.env.t, 1)}s</b><span>time</span></div>${extra}`;
+    function render() {
+      drawScene(L, st.L.env, { color: css("--epi"), trails: st.L.trails, hit: st.L.hitNow });
+      drawScene(R, st.R.env, { color: css("--plus"), trails: st.R.trails, hit: st.R.hitNow, shielded: st.R.shield });
+      $("#sb-left-stats").innerHTML = statHTML(st.L, `<div class="stat"><b>${st.L.env.obstacles.length - st.L.env.sc.obs.length}</b><span>dropped obstacles</span></div>`);
+      $("#sb-right-stats").innerHTML = statHTML(st.R, `<div class="stat"><b>${st.R.interventions || 0}</b><span>shield corrections</span></div>`);
+      $("#sb-left-hud").textContent = st.pe ? `trained EPI · ${st.pe.run}` : "goal-seeking stand-in (no weights embedded)";
+      $("#sb-right-hud").textContent = st.pp ? `trained EPI+ · ${st.pp.run}` : "goal-seeking stand-in + shield";
+    }
+    function tick() {
+      if (playing && slides[cur] === L.closest(".slide")) {
+        if ($("#sb-auto").checked && st.steps === 15 && lastAuto !== st.steps) { lastAuto = st.steps;
+          const r = SIM.rng(seed + st.steps); const i = Math.floor(r.u() * st.L.env.n), p = st.L.env.pos[i], g = st.L.env.goals()[i];
+          const c = [p[0] + 0.5 * (g[0] - p[0]), p[1] + 0.5 * (g[1] - p[1])]; drop(c); }
+        stepSide(st.L, st.pe, false); stepSide(st.R, st.pp, $("#sb-shield").checked); st.steps++;
+        if (st.L.env.t > 6) { seed++; mk(); }
+        render();
+      }
+      setTimeout(() => requestAnimationFrame(tick), 60);
+    }
+    function drop(c) {
+      const near = st.L.env.pos.some((p, i) => Math.hypot(p[0] - c[0], p[1] - c[1]) < 0.07 + st.L.env.radii[i] + 0.02);
+      if (near) return;
+      st.L.env.addObstacle(c, 0.07); st.R.env.addObstacle(c, 0.07); render();
+    }
+    for (const c of [L, R]) {
+      c.addEventListener("click", e => drop(toWorld(c, e)));
+      c.addEventListener("keydown", e => { if (e.key === "Enter") { const g = st.L.env.goals()[0], p = st.L.env.pos[0]; drop([(p[0] + g[0]) / 2, (p[1] + g[1]) / 2]); } });
+    }
+    $("#sb-play").onclick = () => { playing = !playing; $("#sb-play").textContent = playing ? "Pause" : "Play"; };
+    $("#sb-reset").onclick = () => { mk(); render(); };
+    sel.onchange = () => { mk(); render(); };
+    $("#sb-noise").oninput = () => { $("#sb-noise-out").textContent = (+$("#sb-noise").value).toFixed(2); mk(); render(); };
+    $("#sb-dt").oninput = () => { $("#sb-dt-out").textContent = (+$("#sb-dt").value).toFixed(2); };
+    $("#sb-dt-out").textContent = "0.10"; $("#sb-noise-out").textContent = "0.00";
+    mk(); onShow("Live sandbox", render); tick();
+  })();
+
+  /* ---------------------------------------------------------- startup */
+  function redrawAll() {
+    epi.draw(); surf.draw();
+    [dtChart, oscChart, repChart, plusChart].forEach(ch => { if (ch) { const o = ch.options; ch.destroy(); } });
+    dtChart = oscChart = repChart = plusChart = null;
+    show(cur, false);
+  }
+  window.addEventListener("resize", () => { clearTimeout(window.__rz); window.__rz = setTimeout(() => show(cur, false), 150); });
+  const m = /^#slide-(\d+)$/.exec(location.hash || "");
+  show(m ? +m[1] - 1 : 0, false);
+  window.addEventListener("hashchange", () => { const k = /^#slide-(\d+)$/.exec(location.hash); if (k) show(+k[1] - 1, false); });
+})();
+</script>
+
+</body>
+</html>

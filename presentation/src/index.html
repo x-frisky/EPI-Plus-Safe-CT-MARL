@@ -1,0 +1,379 @@
+<title>EPI+ Safe Multi-Agent RL</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,650;12..96,750&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>/*__STYLES__*/</style>
+
+<div class="deck" id="deck">
+<main class="stage" id="stage">
+
+<!-- ======================= MEMBER 1: problem & theory ======================= -->
+<section class="slide title-slide" data-member="1" data-title="EPI+">
+  <div class="inner">
+    <div class="title-hero">
+      <div style="display:flex;flex-direction:column;gap:var(--s-4)">
+        <div class="eyebrow"><span>Reinforcement Learning · course project</span></div>
+        <h1>EPI+: safe continuous-time multi-agent RL, rebuilt and improved</h1>
+        <p class="lead">We re-implemented the ICLR 2026 epigraph method for safe multi-robot control, audited it against the official code, and fixed four weaknesses the paper itself reports.</p>
+        <div class="cite">Base paper: X. Wang, L. Zhang, H. Pu, H. Li, A. H. Qureshi. <em>Safe Continuous-time Multi-Agent Reinforcement Learning via Epigraph Form.</em> ICLR 2026 (Purdue University). OpenReview U6z5Y1htbe.</div>
+        <div class="team">
+          <span class="chip m1"><span class="dot"></span>Member 1 · Problem &amp; theory</span>
+          <span class="chip m2"><span class="dot"></span>Member 2 · Algorithm</span>
+          <span class="chip m3"><span class="dot"></span>Member 3 · Environments</span>
+          <span class="chip m4"><span class="dot"></span>Member 4 · Tests &amp; reproduction</span>
+          <span class="chip m5"><span class="dot"></span>Member 5 · EPI+ &amp; live demo</span>
+        </div>
+      </div>
+      <div class="canvas-box" id="hero-box"><canvas id="hero-canvas" aria-label="Three agents of the trained policy flying the Formation task"></canvas><div class="hud" id="hero-hud">Formation · trained EPI+ policy</div></div>
+    </div>
+  </div>
+  <aside class="notes">Introduce the team and the one-line story: a recent ICLR paper on safe multi-robot RL, which we rebuilt from scratch, checked against the authors' code, and then improved where the paper admits it is weak. The animation on the right is not a video: it is our trained policy running in the browser.</aside>
+</section>
+
+<section class="slide" data-member="1" data-title="The problem">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m1"><span class="dot"></span>Member 1</span><span>Problem</span></div>
+    <h2>Several robots, continuous time, and collisions that must not happen</h2>
+    <div class="cols" style="--n:3">
+      <div class="panel"><h3>Continuous time</h3><p class="small">Real controllers act at irregular intervals Δt. Bellman-style RL assumes a fixed step and degrades when Δt changes. The continuous-time analogue is the Hamilton–Jacobi–Bellman (HJB) equation, usually learned with a physics-informed neural network (PINN).</p></div>
+      <div class="panel"><h3>Safety constraints</h3><p class="small">A collision is a state constraint c(x) ≤ 0. Written as a penalty in the cost, it makes the value function jump at the obstacle boundary, and a PINN cannot fit a jump: its gradients there are wrong, and the actor follows those gradients.</p></div>
+      <div class="panel"><h3>Many agents</h3><p class="small">Each agent decides from its own observation (decentralized execution) while training uses the full state (centralized critic). The task: reach your goal, keep formation, avoid obstacles and each other.</p></div>
+    </div>
+    <div class="eq"><span class="lab">Constrained problem (paper Eq. 2)</span>
+      <math display="block"><mi>v</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><munder><mo movablelimits="false">min</mo><mi>u</mi></munder><msubsup><mo>∫</mo><mi>t</mi><mi>∞</mi></msubsup><msup><mi>γ</mi><mrow><mi>τ</mi><mo>−</mo><mi>t</mi></mrow></msup><mi>l</mi><mo>(</mo><mi>x</mi><mo>(</mo><mi>τ</mi><mo>)</mo><mo>,</mo><mi>u</mi><mo>(</mo><mi>τ</mi><mo>)</mo><mo>)</mo><mspace width="0.2em"/><mi>d</mi><mi>τ</mi><mspace width="1em"/><mtext>s.t.</mtext><mspace width="0.5em"/><mi>c</mi><mo>(</mo><mi>x</mi><mo>(</mo><mi>τ</mi><mo>)</mo><mo>)</mo><mo>≤</mo><mn>0</mn><mspace width="0.4em"/><mo>∀</mo><mi>τ</mi><mo>≥</mo><mi>t</mi></math>
+    </div>
+  </div>
+  <aside class="notes">Three difficulties at once. Stress the second one: a penalty-based value is discontinuous, which is exactly what PINNs cannot represent. That motivates the epigraph form on the next slide.</aside>
+</section>
+
+<section class="slide" data-member="1" data-title="Epigraph form">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m1"><span class="dot"></span>Member 1</span><span>Key idea · interactive</span></div>
+    <h2>The epigraph trick turns a jump into a fold</h2>
+    <div class="cols">
+      <div class="panel">
+        <div class="canvas-box plot"><canvas id="epi-plot" aria-label="Epigraph value as the maximum of the constraint value and the return value minus z"></canvas></div>
+        <div class="controls">
+          <label for="z-slider">budget z <input type="range" id="z-slider" min="0" max="2.5" step="0.01" value="1.0"><output id="z-out">1.00</output></label>
+          <label><input type="checkbox" id="show-penalty"> show penalty version</label>
+        </div>
+        <div class="legend small"><span style="color:var(--epi)"><i></i>V<sub>ret</sub> − z</span><span style="color:var(--safe)"><i></i>V<sub>cons</sub></span><span style="color:var(--plus)"><i></i>Ṽ = max(·,·)</span><span style="color:var(--bad)"><i></i>penalty value</span></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:var(--s-3)">
+        <p>Add a cost budget <i>z</i> and learn two smooth critics: the future cost <b>V<sub>ret</sub></b> and the worst future constraint value <b>V<sub>cons</sub></b>. Their maximum is continuous everywhere.</p>
+        <div class="eq"><span class="lab">Eq. 9 and Lemma 3.1</span>
+          <math display="block"><mover><mi>V</mi><mo>~</mo></mover><mo>(</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo>)</mo><mo>=</mo><mi>max</mi><mo>{</mo><msub><mi>V</mi><mtext>cons</mtext></msub><mo>(</mo><mi>x</mi><mo>)</mo><mo>,</mo><msub><mi>V</mi><mtext>ret</mtext></msub><mo>(</mo><mi>x</mi><mo>)</mo><mo>−</mo><mi>z</mi><mo>}</mo><mspace width="1.5em"/><mi>v</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><mi>min</mi><mo>{</mo><mi>z</mi><mo>:</mo><mover><mi>V</mi><mo>~</mo></mover><mo>(</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo>)</mo><mo>≤</mo><mn>0</mn><mo>}</mo></math>
+        </div>
+        <p class="small muted">Drag z. Where the amber curve follows the blue one, the actor chases the goal. Where it follows the green one, it protects the constraint. The penalty version (red) has a cliff at the obstacle edge, which no smooth network can fit.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Drag the slider live. Point out that the switch between the two branches is exactly what z controls, and connect it to finding F6 later: the threshold the official code uses was tuned for a different constraint scale.</aside>
+</section>
+
+<section class="slide" data-member="1" data-title="Value landscape in 3D">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m1"><span class="dot"></span>Member 1</span><span>3D · drag to orbit</span></div>
+    <h2>The same idea over a whole arena</h2>
+    <div class="cols" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)">
+      <div class="canvas-box wide" id="surf-box"><canvas id="surf-canvas" aria-label="3D surface of the value function over the Formation arena"></canvas><div class="hud" id="surf-hud">epigraph value Ṽ</div></div>
+      <div class="panel">
+        <div class="controls">
+          <button class="btn on" id="surf-epi">Epigraph Ṽ</button>
+          <button class="btn" id="surf-pen">Penalty value</button>
+        </div>
+        <p class="small">Height is the value for one agent of the Formation task (goal at the green marker, two obstacles). The penalty surface has walls around each obstacle. The epigraph surface rises smoothly into them, so its gradient points the actor around the obstacle, not into a cliff.</p>
+        <p class="xs muted">Illustrative analytic values built from the real Formation layout (distance-to-goal cost and obstacle gaps); not a learned network.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Drag to rotate. This is the intuition for why the epigraph form trains: smooth surfaces have useful gradients.</aside>
+</section>
+
+<!-- ======================= MEMBER 2: algorithm ======================= -->
+<section class="slide" data-member="2" data-title="EPI pipeline">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m2"><span class="dot"></span>Member 2</span><span>Architecture · click a block</span></div>
+    <h2>One update per episode, in four stages</h2>
+    <div class="cols" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
+      <div class="table-wrap"><svg class="pipeline" id="pipeline" viewBox="0 0 760 300" role="img" aria-label="EPI training pipeline"></svg></div>
+      <div class="panel" id="pipe-detail" aria-live="polite"></div>
+    </div>
+  </div>
+  <aside class="notes">Walk left to right. Click each block to show its equation. Mention that our implementation follows the paper where it is specific and the official code where the paper is silent, and that every deviation is logged in notes/FINDINGS.md.</aside>
+</section>
+
+<section class="slide" data-member="2" data-title="Critic and actor">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m2"><span class="dot"></span>Member 2</span><span>Model details</span></div>
+    <h2>Three critic losses and a Hamiltonian actor</h2>
+    <div class="cols">
+      <div style="display:flex;flex-direction:column;gap:var(--s-3)">
+        <div class="eq"><span class="lab">(i) HJB residual, Eq. 10 (with our time-left term −∂V/∂τ, F7)</span>
+          <math display="block"><msub><mi>L</mi><mtext>res</mtext></msub><mo>=</mo><msup><mrow><mo>‖</mo><mi>max</mi><mo>{</mo><mi>c</mi><mo>−</mo><mover><mi>V</mi><mo>~</mo></mover><mo>,</mo><mspace width="0.3em"/><msub><mo>∇</mo><mi>x</mi></msub><mover><mi>V</mi><mo>~</mo></mover><mo>·</mo><mi>f</mi><mo>−</mo><msub><mo>∂</mo><mi>z</mi></msub><mover><mi>V</mi><mo>~</mo></mover><mspace width="0.1em"/><mi>l</mi><mo>+</mo><mi>ln</mi><mi>γ</mi><mspace width="0.1em"/><mover><mi>V</mi><mo>~</mo></mover><mo>−</mo><msub><mo>∂</mo><mi>τ</mi></msub><mover><mi>V</mi><mo>~</mo></mover><mo>}</mo><mo>‖</mo></mrow><mn>2</mn></msup></math></div>
+        <div class="eq"><span class="lab">(ii) Target loss, Eq. 11</span>
+          <math display="block"><msub><mi>L</mi><mtext>tgt</mtext></msub><mo>=</mo><msup><mrow><mo>‖</mo><mi>max</mi><mo>{</mo><munder><mi>max</mi><mrow><mi>s</mi><mo>≥</mo><mi>t</mi></mrow></munder><mi>c</mi><mo>,</mo><mspace width="0.2em"/><mi>G</mi><mo>−</mo><msup><mi>z</mi><mo>*</mo></msup><mo>}</mo><mo>−</mo><mover><mi>V</mi><mo>~</mo></mover><mo>‖</mo></mrow><mn>2</mn></msup></math></div>
+        <div class="eq"><span class="lab">(iii) Value-gradient iteration, Eq. 12 (transition Jacobian, F5)</span>
+          <math display="block"><msub><mo>∇</mo><mi>x</mi></msub><mover><mi>V</mi><mo>~</mo></mover><mo>(</mo><msub><mi>x</mi><mi>t</mi></msub><mo>)</mo><mo>≈</mo><mo>∇</mo><mo>(</mo><mi>χ</mi><mi>l</mi><mo>+</mo><mo>(</mo><mn>1</mn><mo>−</mo><mi>χ</mi><mo>)</mo><mi>c</mi><mo>)</mo><mi>Δ</mi><mi>t</mi><mo>+</mo><msup><mi>γ</mi><mrow><mi>Δ</mi><mi>t</mi></mrow></msup><msup><mrow><mo>(</mo><mfrac><mrow><mo>∂</mo><msub><mi>x</mi><mrow><mi>t</mi><mo>+</mo><mi>Δ</mi><mi>t</mi></mrow></msub></mrow><mrow><mo>∂</mo><msub><mi>x</mi><mi>t</mi></msub></mrow></mfrac><mo>)</mo></mrow><mo>⊤</mo></msup><msub><mo>∇</mo><mi>x</mi></msub><mover><mi>V</mi><mo>~</mo></mover><mo>(</mo><msub><mi>x</mi><mrow><mi>t</mi><mo>+</mo><mi>Δ</mi><mi>t</mi></mrow></msub><mo>)</mo></math></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:var(--s-3)">
+        <div class="eq"><span class="lab">Outer step: smallest feasible budget, Eq. 8</span>
+          <math display="block"><msup><mi>z</mi><mo>*</mo></msup><mo>=</mo><mi>min</mi><mo>{</mo><mi>z</mi><mo>:</mo><mi>max</mi><mo>(</mo><msub><mi>V</mi><mtext>cons</mtext></msub><mo>,</mo><msub><mi>V</mi><mtext>ret</mtext></msub><mo>−</mo><mi>z</mi><mo>)</mo><mo>≤</mo><mn>0</mn><mo>}</mo></math></div>
+        <div class="eq"><span class="lab">Actor: minimize the epigraph Hamiltonian, Eq. 18–19</span>
+          <math display="block"><msub><mi>L</mi><mtext>actor</mtext></msub><mo>=</mo><mi>𝔼</mi><mo>[</mo><msub><mo>∇</mo><mi>x</mi></msub><mover><mi>V</mi><mo>~</mo></mover><mo>·</mo><msub><mover><mi>f</mi><mo>^</mo></mover><mi>ξ</mi></msub><mo>(</mo><mi>x</mi><mo>,</mo><mi>a</mi><mo>)</mo><mo>−</mo><msub><mo>∂</mo><mi>z</mi></msub><mover><mi>V</mi><mo>~</mo></mover><mspace width="0.1em"/><msub><mover><mi>l</mi><mo>^</mo></mover><mi>φ</mi></msub><mo>(</mo><mi>x</mi><mo>,</mo><mi>a</mi><mo>)</mo><mo>+</mo><mi>ln</mi><mi>γ</mi><mspace width="0.1em"/><mover><mi>V</mi><mo>~</mo></mover><mo>]</mo><mo>,</mo><mspace width="0.5em"/><mi>a</mi><mo>∼</mo><msub><mi>π</mi><mi>θ</mi></msub><mo>(</mo><mo>·</mo><mo>|</mo><msub><mi>o</mi><mi>i</mi></msub><mo>,</mo><mi>Δ</mi><mi>t</mi><mo>)</mo></math></div>
+        <div class="panel"><h3>Networks (paper Table 2)</h3>
+          <div class="table-wrap"><table>
+            <tr><th>Network</th><th>Input</th><th>Layers</th></tr>
+            <tr><td>V<sub>ret</sub>, V<sub>cons</sub> (per agent)</td><td>global state x, time left τ</td><td class="mono">128-128-1 tanh</td></tr>
+            <tr><td>Dynamics f<sub>ξ</sub> (shared)</td><td>x, joint action, Δt</td><td class="mono">128-128-d</td></tr>
+            <tr><td>Cost l<sub>φ</sub>, c<sub>φ</sub> (per agent)</td><td>x, joint action, Δt</td><td class="mono">128-128-1</td></tr>
+            <tr><td>Policy π<sub>θ</sub> (per agent)</td><td>own observation o<sub>i</sub>, Δt</td><td class="mono">128-128-64-2</td></tr>
+          </table></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Explain each loss in one sentence. Target anchors the values to rollouts, the residual enforces the PDE, and VGI makes the value gradients correct, which matters most because the actor uses exactly those gradients.</aside>
+</section>
+
+<section class="slide" data-member="2" data-title="What we found">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m2"><span class="dot"></span>Member 2</span><span>Audit of the paper and official code</span></div>
+    <h2>Seven findings, each backed by a test or a measurement</h2>
+    <div class="cols">
+      <div class="panel">
+        <div class="finding"><span class="id">F1</span><div><b>The oscillator's ground-truth CBF never activates.</b> <span class="small muted">The barrier depends on positions, the control on accelerations, so ∇hᵀB = 0. The official code falls back to plain LQR. We replaced it with a high-order CBF: 4/200 violations become 0/200.</span></div></div>
+        <div class="finding"><span class="id">F2</span><div><b>The official simulator's physics change with Δt.</b> <span class="small muted">Velocity is damped once per step, not per second. Our environment damps as a rate, as the paper's equation says.</span></div></div>
+        <div class="finding"><span class="id">F3</span><div><b>Smaller mismatches.</b> <span class="small muted">z range (code 50 vs paper 10), unstated contact forces, unstated Dirichlet Δt sampling.</span></div></div>
+        <div class="finding"><span class="id">F4</span><div><b>z* in the code is a heuristic, not Eq. 8.</b> <span class="small muted">We implement the paper's closed form.</span></div></div>
+      </div>
+      <div class="panel">
+        <div class="finding"><span class="id">F5</span><div><b>The VGI target drops the identity in the Jacobian.</b> <span class="small muted">The code differentiates the rate f instead of the transition x′. On a linear system with an exact value, ours matches exactly and the code's form is off by more than 0.1.</span></div></div>
+        <div class="finding"><span class="id">F6</span><div><b>The actor followed false action links in the learned model.</b> <span class="small muted">With concatenated observations as critic input, false links measured 1.87 against a true velocity block of 2.83. With the paper's global state they drop to 0.65.</span></div></div>
+        <div class="finding"><span class="id">F7</span><div><b>The return critic must know the time left.</b> <span class="small muted">Episodes end at 5 s, so the target depends on time remaining. Adding τ as an input took Formation from distance 0.71 to 0.39 at 1,000 episodes, with zero collisions.</span></div></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">This slide is our answer to "what did you learn by re-implementing it". Every finding has a test in tests/ or a logged measurement in notes/FINDINGS.md.</aside>
+</section>
+
+<!-- ======================= MEMBER 3: environments ======================= -->
+<section class="slide" data-member="3" data-title="Environments">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m3"><span class="dot"></span>Member 3</span><span>Environments, agents and data</span></div>
+    <h2>Continuous-time safe multi-particle environments</h2>
+    <div class="cols" style="grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)">
+      <div class="panel">
+        <div class="controls"><label for="scen-pick">Scenario <select id="scen-pick">
+          <option value="formation">Formation (3 agents, 2 obstacles)</option>
+          <option value="target">Target (2 agents, 1 obstacle)</option>
+          <option value="corridor">Corridor (3 agents, 2 walls)</option>
+          <option value="line">Line (3 agents, 2 obstacles)</option>
+          <option value="coop_nav">Cooperative navigation (3 agents)</option></select></label></div>
+        <div class="canvas-box"><canvas id="scen-canvas" aria-label="Scenario layout"></canvas></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:var(--s-3)">
+        <div class="table-wrap"><table>
+          <tr><th>Part</th><th>Definition</th></tr>
+          <tr><td>Agent dynamics</td><td><span class="mono">ṗ = v, v̇ = 2u − 2.5v</span>, semi-implicit Euler with the step Δt given by the learner</td></tr>
+          <tr><td>Action</td><td>2-D acceleration u ∈ [−1, 1]²</td></tr>
+          <tr><td>Observation</td><td>velocity, position, goal offset, obstacle offsets, teammate offsets (14 numbers on Formation)</td></tr>
+          <tr><td>Critic state</td><td>all positions and velocities, obstacle positions, time left τ</td></tr>
+          <tr><td>Cost</td><td>distance to goal; collision penalty 10 per overlap</td></tr>
+          <tr><td>Constraint</td><td>c<sub>i</sub> = worst gap of agent i, shaped as in App. C.1; safe iff c ≤ 0</td></tr>
+          <tr><td>Episode</td><td>50 decisions over T = 5 s, irregular Δt from a Dirichlet split</td></tr>
+          <tr><td>Metrics</td><td>cumulative reward, violation rate over 100 held-out episodes, mean distance to goal</td></tr>
+        </table></div>
+        <div class="panel"><h3>Irregular decision times (one sample episode)</h3><div class="chart-box" style="height:150px"><canvas id="dt-hist" aria-label="Histogram of sampled decision intervals"></canvas></div>
+          <button class="btn" id="dt-resample">Resample episode</button></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Layouts are copied exactly from the official scenario files. Mention the differences we made on purpose: Δt-consistent damping (F2) and no hidden contact forces.</aside>
+</section>
+
+<section class="slide" data-member="3" data-title="Oscillator ground truth">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m3"><span class="dot"></span>Member 3</span><span>Didactic system · interactive (F1)</span></div>
+    <h2>A system with an exact answer exposes a hidden bug</h2>
+    <div class="cols">
+      <div class="panel">
+        <div class="canvas-box plot"><canvas id="osc-plot" aria-label="Constraint margin over time for two safety controllers"></canvas></div>
+        <div class="legend small"><span style="color:var(--bad)"><i></i>paper's first-order CBF (= plain LQR)</span><span style="color:var(--safe)"><i></i>our high-order CBF</span><span class="muted"><i></i>constraint x₁ − x₂ ≤ 0.02</span></div>
+        <div class="controls">
+          <label for="osc-gap">x₂ − x₁ <input type="range" id="osc-gap" min="0" max="0.5" step="0.01" value="0.3"><output id="osc-gap-out"></output></label>
+          <label for="osc-v1">v₁ <input type="range" id="osc-v1" min="-2" max="2" step="0.05" value="1.6"><output id="osc-v1-out"></output></label>
+          <label for="osc-v2">v₂ <input type="range" id="osc-v2" min="-2" max="2" step="0.05" value="-1.0"><output id="osc-v2-out"></output></label>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:var(--s-3)">
+        <p>Two masses on springs, each controlled by one agent, must keep the order x₁ ≤ x₂ + 0.02. The paper uses an LQR controller plus a CBF projection as ground truth.</p>
+        <p>The barrier h = 0.02 − (x₁ − x₂) depends only on positions, but the control acts on accelerations. So <span class="mono">∇hᵀB = 0</span>, the projection can never change the action, and the official code silently returns plain LQR.</p>
+        <p>Our fix uses a second-order barrier ψ₁ = ḣ + αh. Move the sliders: when the starting velocities push the masses together, the red line crosses the limit and the green one does not.</p>
+        <div class="panel"><span class="xs muted">Over 200 random safe starts (tests/test_envs.py): paper version 4 violating rollouts, high-order CBF 0.</span></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Set v1 high and v2 negative to show the violation. This is also why our safety shield (U3) is second order: the MPE agents are double integrators too.</aside>
+</section>
+
+<!-- ======================= MEMBER 4: tests & reproduction ======================= -->
+<section class="slide" data-member="4" data-title="Test suite">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m4"><span class="dot"></span>Member 4</span><span>Automated tests</span></div>
+    <h2>The test suite gates every training job</h2>
+    <div class="cols">
+      <div class="panel">
+        <div class="controls" style="justify-content:space-between"><span id="test-summary" class="mono small"></span>
+          <label for="test-filter">filter <input id="test-filter" type="search" placeholder="e.g. shield" style="border:1px solid var(--line);border-radius:6px;padding:3px 8px;background:var(--panel)"></label></div>
+        <div class="testlist" id="testlist" aria-live="polite"></div>
+        <p class="xs muted" id="test-source"></p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:var(--s-3)">
+        <div class="table-wrap"><table>
+          <tr><th>Area</th><th>What the tests prove</th></tr>
+          <tr><td>Environment</td><td>Δt-consistent physics, exact collision flags, seeded noise, arena limits, spawns</td></tr>
+          <tr><td>Epigraph math</td><td>z* is the smallest feasible budget, branch masks, returns with irregular Δt</td></tr>
+          <tr><td>Critic</td><td>VGI recursion exact on a linear system; U2 residual exact on the training target</td></tr>
+          <tr><td>Oscillator</td><td>Riccati solution, CBF degeneracy (F1), HOCBF safety</td></tr>
+          <tr><td>Shield (U3)</td><td>untouched when safe, satisfies HOCBF constraints, stops a head-on collision</td></tr>
+          <tr><td>Speed-up</td><td>merged optimizer steps equal separate per-agent steps</td></tr>
+        </table></div>
+        <p class="small muted">Every Kaggle training job runs the full suite first and stops if anything fails.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Filter the list live, for example "shield" or "vgi". The report comes from the actual pytest run on Kaggle.</aside>
+</section>
+
+<section class="slide" data-member="4" data-title="Live code">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m4"><span class="dot"></span>Member 4</span><span>Editable code · runs in the browser</span></div>
+    <h2>Change the safety projection and re-run its tests</h2>
+    <div class="cols">
+      <div class="panel">
+        <label for="code-edit" class="xs muted">JavaScript port of the shield's projection step (cbf_shield.py)</label>
+        <textarea id="code-edit" class="code" spellcheck="false"></textarea>
+        <div class="controls"><button class="btn primary" id="code-run">Run tests</button><button class="btn" id="code-reset">Reset code</button><button class="btn" id="code-break">Insert a bug</button></div>
+      </div>
+      <div class="panel"><h3>Results</h3><div class="testlist" id="code-results" aria-live="polite"></div>
+        <p class="small muted">The same three properties are checked in tests/test_epiplus.py: an already safe action is unchanged, the output satisfies every half-space constraint it can, and a head-on approach to an obstacle never collides.</p></div>
+    </div>
+  </div>
+  <aside class="notes">Click "Insert a bug" (it flips a sign), run the tests, and show them fail. Then reset.</aside>
+</section>
+
+<section class="slide" data-member="4" data-title="Reproduction results">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m4"><span class="dot"></span>Member 4</span><span>Reproduction · 3 seeds · 30k episodes</span></div>
+    <h2>EPI against the paper's baselines</h2>
+    <div class="controls"><label for="rep-scen">Scenario <select id="rep-scen"></select></label>
+      <label for="rep-metric">Curve <select id="rep-metric"><option value="mean_dist">distance to goal</option><option value="violated">violation rate</option><option value="reward">reward</option></select></label></div>
+    <div class="cols" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
+      <div class="panel"><div class="chart-box tall"><canvas id="rep-curve" aria-label="Learning curves"></canvas></div></div>
+      <div class="panel"><div class="table-wrap" id="rep-table"></div></div>
+    </div>
+  </div>
+  <aside class="notes">Read the table: lower distance and lower violation rate are better. Compare with the paper's Fig. 2 and 3 trends rather than exact numbers, since our budget and constraint scale differ.</aside>
+</section>
+
+<!-- ======================= MEMBER 5: EPI+ ======================= -->
+<section class="slide" data-member="5" data-title="EPI+ upgrades">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m5"><span class="dot"></span>Member 5</span><span>Our method</span></div>
+    <h2>EPI+: four upgrades, one per weakness the paper reports</h2>
+    <div class="table-wrap"><table>
+      <tr><th>#</th><th>Paper weakness</th><th>Upgrade</th><th>How it works</th></tr>
+      <tr><td class="mono">U1</td><td>Fails under medium/high noise (App. D.2)</td><td>Uncertainty-aware model</td><td>Ensemble of 5 dynamics models; the actor minimizes mean + κ·spread of the Hamiltonian</td></tr>
+      <tr><td class="mono">U2</td><td>Worse as Δt grows (App. D.3)</td><td>Δt-consistent critic</td><td>Exact one-step residual (γ<sup>Δt</sup>Ṽ(x′) − Ṽ(x))/Δt + l, trained over a wider range of Δt</td></tr>
+      <tr><td class="mono">U3</td><td>Safety is learned, never guaranteed</td><td>Execution-time shield</td><td>Decentralized second-order CBF filter on each agent's action</td></tr>
+      <tr><td class="mono">U4</td><td>Fixed layouts; new obstacles are invisible</td><td>Dynamic scenes</td><td>k-nearest obstacle observations, fixed obstacle slots in the critic, random spawns in training</td></tr>
+    </table></div>
+    <p class="small muted">Every upgrade is a switch. With all switches off, EPI+ is exactly our EPI, so each result is a clean ablation.</p>
+  </div>
+  <aside class="notes">Emphasize that the targets come from the paper's own appendix, not from us picking easy problems.</aside>
+</section>
+
+<section class="slide" data-member="5" data-title="EPI+ results">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m5"><span class="dot"></span>Member 5</span><span>Results · 3 seeds · 100 held-out episodes each</span></div>
+    <h2>Where EPI+ beats EPI</h2>
+    <div class="controls"><label for="plus-view">Stress test <select id="plus-view">
+      <option value="spawn">obstacle appears mid-episode (U4 + U3)</option>
+      <option value="dt">fixed decision interval Δt (U2)</option>
+      <option value="noise">process noise (U1)</option>
+      <option value="shield">shield on/off (U3)</option>
+      <option value="ablation">each upgrade alone (Formation, 10k)</option></select></label>
+      <label for="plus-metric">Metric <select id="plus-metric"><option value="violation_rate">violation rate</option><option value="mean_dist">distance to goal</option></select></label></div>
+    <div class="cols" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
+      <div class="panel"><div class="chart-box tall"><canvas id="plus-chart" aria-label="EPI versus EPI+ stress test results"></canvas></div></div>
+      <div class="panel" id="plus-notes"></div>
+    </div>
+  </div>
+  <aside class="notes">Switch through the stress tests. For each one, name the upgrade responsible and the size of the gain, including any case where EPI+ does not win.</aside>
+</section>
+
+<section class="slide" data-member="5" data-title="Live sandbox">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m5"><span class="dot"></span>Member 5</span><span>Live demo · trained policies running in your browser</span></div>
+    <h2>Drop an obstacle in their path</h2>
+    <div class="controls">
+      <button class="btn primary" id="sb-play">Pause</button>
+      <button class="btn" id="sb-reset">Restart episode</button>
+      <label for="sb-scen">Scenario <select id="sb-scen"></select></label>
+      <label for="sb-dt">Δt <input type="range" id="sb-dt" min="0.02" max="0.25" step="0.01" value="0.1"><output id="sb-dt-out"></output></label>
+      <label for="sb-noise">noise σ <input type="range" id="sb-noise" min="0" max="1" step="0.05" value="0"><output id="sb-noise-out"></output></label>
+      <label><input type="checkbox" id="sb-shield" checked> EPI+ shield</label>
+      <label><input type="checkbox" id="sb-auto"> auto-spawn</label>
+    </div>
+    <div class="sandbox">
+      <div class="side epi"><header><h3>EPI (base paper)</h3><span class="xs muted">sees only the original obstacles</span></header>
+        <div class="canvas-box"><canvas id="sb-left" aria-label="EPI policy" tabindex="0"></canvas><div class="hud" id="sb-left-hud"></div></div>
+        <div class="stats" id="sb-left-stats"></div></div>
+      <div class="side plus"><header><h3>EPI+ (ours)</h3><span class="xs muted">k-nearest obstacles + CBF shield</span></header>
+        <div class="canvas-box"><canvas id="sb-right" aria-label="EPI+ policy" tabindex="0"></canvas><div class="hud" id="sb-right-hud"></div></div>
+        <div class="stats" id="sb-right-stats"></div></div>
+    </div>
+    <p class="xs muted" id="sb-parity"></p>
+  </div>
+  <aside class="notes">Click anywhere in either arena to drop an obstacle into both at the same spot. The base policy cannot see it, so it flies through. EPI+ sees it and the shield deflects it. Then raise Δt and noise.</aside>
+</section>
+
+<section class="slide" data-member="5" data-title="Conclusion">
+  <div class="inner">
+    <div class="eyebrow"><span class="chip m5"><span class="dot"></span>Member 5</span><span>Summary</span></div>
+    <h2>What we delivered</h2>
+    <div class="cols" style="--n:3">
+      <div class="panel"><h3>Reproduced</h3><p class="small">A clean PyTorch EPI, the continuous-time MPE scenarios, the oscillator with exact ground truth, and the paper's baselines, trained on Kaggle with 3 seeds.</p></div>
+      <div class="panel"><h3>Audited</h3><p class="small">Seven findings about the paper and its code, two of which (F6, F7) were needed before EPI learned at all in our setting.</p></div>
+      <div class="panel"><h3>Improved</h3><p class="small">EPI+ adds uncertainty-aware planning, a Δt-consistent critic, a provable execution-time shield and dynamic-scene handling, each measured against EPI.</p></div>
+    </div>
+    <div class="panel" id="final-table"></div>
+    <p class="small muted">Code, tests, run logs and this page: github.com/x-frisky/EPI-Plus-Safe-CT-MARL</p>
+  </div>
+  <aside class="notes">Close with the headline numbers in the table, then take questions. If asked about limitations: results are on 2-D multi-particle tasks, not MuJoCo, and the shield assumes known agent dynamics and obstacle geometry.</aside>
+</section>
+
+</main>
+<nav class="bar" aria-label="Slide navigation">
+  <button class="btn" id="prev" aria-label="Previous slide">←</button>
+  <button class="btn" id="next" aria-label="Next slide">→</button>
+  <div class="grow"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span id="member-chip" class="chip"></span><span id="slide-title" class="small"></span><span id="slide-count" class="mono xs muted"></span></div>
+    <div class="progress"><i id="progress"></i></div></div>
+  <span class="mono xs muted" id="timer" title="Time since this member's first slide">0:00</span>
+  <button class="btn" id="notes-btn" aria-pressed="false">Notes <span class="kbd">N</span></button>
+  <button class="btn" id="overview-btn">All slides <span class="kbd">O</span></button>
+  <button class="btn" id="theme-btn" aria-label="Toggle theme">◐</button>
+</nav>
+</div>
+<div class="notes-drawer" id="notes-drawer" hidden><h4 id="notes-title">Presenter notes</h4><div class="body" id="notes-body"></div></div>
+<div class="overview" id="overview" hidden><div class="grid" id="overview-grid"></div></div>
+
+<script id="data-results" type="application/json">/*__RESULTS__*/</script>
+<script id="data-policies" type="application/json">/*__POLICIES__*/</script>
+<script id="data-tests" type="application/json">/*__TESTS__*/</script>
+<script id="data-osc" type="application/json">/*__OSC__*/</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>/*__SIM__*/</script>
+<script>/*__APP__*/</script>

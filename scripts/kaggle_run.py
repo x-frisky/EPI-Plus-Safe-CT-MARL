@@ -110,6 +110,8 @@ def download(only: str | None):
         with zipfile.ZipFile(zips[0]) as z:
             members = [m for m in z.namelist() if m.startswith("runs/")]
             z.extractall(ROOT / "results", members)
+            if "pytest.xml" in z.namelist():
+                (ROOT / "results" / f"pytest_{s}.xml").write_bytes(z.read("pytest.xml"))
         runs = {m.split("/")[1] for m in members if m.count("/") >= 2}
         print(f"{s}: unpacked {len(runs)} runs into results/runs/")
 
