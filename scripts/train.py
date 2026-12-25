@@ -19,12 +19,14 @@ import numpy as np
 import torch
 
 from epiplus.algo.epi import EPIAgent, EPIConfig
+from epiplus.algo.mappo_lag import MAPPOLagAgent, MAPPOLagConfig
 from epiplus.envs.ct_mpe import CTMPE
 from epiplus.eval.runner import evaluate, rollout
 
 
 def parse():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--algo", default="epi", choices=["epi", "mappo_lag"])
     ap.add_argument("--scenario", default="formation")
     ap.add_argument("--episodes", type=int, default=30000)
     ap.add_argument("--steps", type=int, default=50)
@@ -63,14 +65,19 @@ def parse_overrides(pairs):
 def main():
     args = parse()
     torch.set_num_threads(args.threads)
-    cfg = EPIConfig(seed=args.seed, **parse_overrides(args.cfg))
-    name = args.name or f"{'epi' if cfg.epigraph else 'noepi'}_{args.scenario}_s{args.seed}"
-    out = Path(args.out) / name
-    out.mkdir(parents=True, exist_ok=True)
-
     make_env = lambda s: CTMPE(args.scenario, damping_mode=args.damping_mode, noise_std=args.noise, seed=s)
     env = make_env(args.seed)
-    agent = EPIAgent(env.n, env.obs_dim, 2, cfg)
+    if args.algo == "epi":
+        cfg = EPIConfig(seed=args.seed, **parse_overrides(args.cfg))
+        tag = "epi" if cfg.epigraph else "noepi"
+        agent = EPIAgent(env.n, env.obs_dim, 2, cfg)
+    else:
+        cfg = MAPPOLagConfig(seed=args.seed, **parse_overrides(args.cfg))
+        tag = "mappolag"
+        agent = MAPPOLagAgent(env.n, env.obs_dim, 2, cfg)
+    name = args.name or f"{tag}_{args.scenario}_s{args.seed}"
+    out = Path(args.out) / name
+    out.mkdir(parents=True, exist_ok=True)
     policy = lambda o, dt, explore: agent.act(o, dt, explore)
     (out / "config.json").write_text(json.dumps({"args": vars(args), "epi": asdict(cfg)}, indent=2))
 
@@ -99,7 +106,8 @@ def main():
                 ev_w.writeheader()
             ev_w.writerow(ev)
             eval_f.flush(); log_f.flush()
-            torch.save(agent.state_dict(), out / "model.pt")
+            if hasattr(agent, "state_dict"):
+                torch.save(agent.state_dict(), out / "model.pt")
             print(f"[{name}] ep {ep}  eval reward {ev['reward']:.1f}  viol {ev['violation_rate']:.2f}  "
                   f"dist {ev['mean_dist']:.3f}  ({time.time() - t0:.0f}s)", flush=True)
     log_f.close(); eval_f.close()
