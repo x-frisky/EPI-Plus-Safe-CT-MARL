@@ -37,7 +37,7 @@ Things we discovered while re-implementing EPI (ICLR 2026). Each one is backed b
 
 ## Implementation choices where the paper is silent (we follow the official code)
 
-- The critics take the concatenation of all agents' observations as input. There is one return critic and one constraint critic per agent.
+- There is one return critic and one constraint critic per agent. (The official code feeds them the concatenation of all agents' observations. We use the paper's global state instead; see F6.)
 - One update per episode, on that episode's 50 steps. The constraint critic gets 10 steps per update.
 - The task cost is distance-to-goal / 2 (`normal_factor`). Returns are Σ γ^(t_k − t) l_k Δt_k.
 - The actor is Gaussian with variance 0.1·I, and it uses the learned constraint cost on the constraint branch.
@@ -46,6 +46,27 @@ Things we discovered while re-implementing EPI (ICLR 2026). Each one is backed b
   - One shared dynamics model instead of a copy per agent.
   - The dynamics model predicts a residual, x′ = x + Δt·g, instead of x′ directly.
   - Per-agent constraint signal c_i = φ(worst gap of agent i), not a sum over pairs.
+
+## F6 — The actor gradient was dominated by false links in the learned dynamics model
+
+- **What we saw:** In the first pilot runs on Formation, EPI got worse over 1,000 episodes. We decomposed the actor's Hamiltonian gradient using the 500-episode checkpoint:
+  - The critic's velocity gradient pointed toward the goal (cosine +0.35).
+  - The full actor gradient pointed away from it (cosine −0.38).
+  - The part flowing through the true velocity dimensions had ‖g‖ = 0.038 and pointed toward the goal.
+  - The part flowing through all other dimensions had ‖g‖ = 0.104 and pointed in a random direction.
+
+  The learned dynamics model had invented action effects on position-like inputs, where in truth actions only change velocity.
+- **Why:** The official code feeds the critic and dynamics model the concatenation of all agents' observations (42 dimensions on Formation). That input is highly redundant: relative goal, obstacle and teammate positions all encode the same positions. The actions are also correlated with those inputs, so the model cannot tell what causes what. It also gets only one gradient step on 50 samples per episode.
+- **Fix (measured on the learned action Jacobian; the true values are a velocity block of 2.83 and 0 everywhere else):**
+
+  | Setup | Velocity block | False links |
+  |---|---|---|
+  | Official setup: concatenated observations, 1 step per episode | 2.67 | 1.87 |
+  | Plus a replay buffer, 10 steps per episode | 2.64 | 1.58 |
+  | Plus the paper's **global state** input (Table 2, "State (d)") | **2.80** | **0.65** |
+
+  We now use `critic_input="state"` and replay-trained models by default.
+- **Also:** `z_bias` sets when the actor switches from the goal critic to the safety critic. The return branch is active only while the predicted closest future gap is greater than 2·z_bias. The official 0.2 was tuned for their constraint signal's scale, and with ours it kept agents away from goals that lie within 0.4 of an obstacle. We sweep it in the pilot runs.
 
 ## F3 — Smaller code/paper mismatches (logged, not claimed as errors)
 

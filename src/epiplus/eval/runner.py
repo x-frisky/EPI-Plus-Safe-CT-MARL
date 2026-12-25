@@ -22,20 +22,24 @@ def rollout(env: CTMPE, policy, n_steps: int = 50, dt_mode: str = "dirichlet",
     if dts is None:
         dts = sample_dts(rng, n_steps, dt_mode)
     obs = env.observations()
-    keys = ("obs", "act", "next_obs", "l", "kappa", "c", "dt", "collided", "c_value")
+    keys = ("obs", "act", "next_obs", "state", "next_state", "l", "kappa", "c", "dt", "collided", "c_value")
     traj = {k: [] for k in keys}
     for t, dt in enumerate(dts):
         if on_step is not None:
             on_step(t, env)
             obs = env.observations()
+        s = env.state()
         a = policy(obs, dt, explore)
         nobs, info = env.step(a, dt)
+        if on_step is None:                  # state size can change when obstacles are spawned
+            traj["state"].append(s)
+            traj["next_state"].append(env.state())
         for k, v in (("obs", obs), ("act", a), ("next_obs", nobs), ("l", info.task_cost),
                      ("kappa", info.penalty), ("c", info.c_agent), ("dt", dt),
                      ("collided", info.collided), ("c_value", info.c_value)):
             traj[k].append(v)
         obs = nobs
-    out = {k: np.asarray(v, dtype=np.float32) for k, v in traj.items()}
+    out = {k: np.asarray(v, dtype=np.float32) for k, v in traj.items() if len(v)}
     out["reward"] = float(-(out["l"] + out["kappa"]).sum())
     out["violated"] = bool(out["collided"].any())
     out["collisions"] = int(out["collided"].sum())

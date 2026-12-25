@@ -77,7 +77,7 @@ def test_vgi_target_is_exact_for_linear_system_and_quadratic_value():
 # ------------------------------------------------------------- agent loop
 def _episode(seed=0, n_steps=20):
     env = CTMPE("formation", seed=seed)
-    ag = EPIAgent(env.n, env.obs_dim, 2, EPIConfig(seed=seed))
+    ag = EPIAgent(env.n, env.obs_dim, 2, EPIConfig(seed=seed), state_dim=env.state_dim)
     tr = rollout(env, lambda o, dt, e: ag.act(o, dt, e), n_steps, rng=np.random.default_rng(seed))
     return env, ag, tr
 
@@ -92,11 +92,11 @@ def test_rollout_shapes():
 
 @pytest.mark.parametrize("cfg", [
     {}, {"epigraph": False}, {"use_vgi": False}, {"use_residual": False},
-    {"use_target": False}, {"vgi_jacobian": "official"},
+    {"use_target": False}, {"vgi_jacobian": "official"}, {"critic_input": "obs"}, {"time_input": False}, {"bootstrap": True},
 ])
 def test_update_runs_and_losses_are_finite(cfg):
     env = CTMPE("formation", seed=0)
-    ag = EPIAgent(env.n, env.obs_dim, 2, EPIConfig(seed=0, **cfg))
+    ag = EPIAgent(env.n, env.obs_dim, 2, EPIConfig(seed=0, **cfg), state_dim=env.state_dim)
     tr = rollout(env, lambda o, dt, e: ag.act(o, dt, e), 20, rng=np.random.default_rng(0))
     logs = ag.update(tr)
     assert all(np.isfinite(v) for v in logs.values())

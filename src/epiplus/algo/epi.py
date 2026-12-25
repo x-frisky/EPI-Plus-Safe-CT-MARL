@@ -54,6 +54,23 @@ class EPIConfig:
     use_residual: bool = True
     use_target: bool = True
     use_vgi: bool = True
+    # Models (Eq. 17) are plain supervised regression on observed transitions, so we train
+    # them from a replay buffer with several steps per episode. With only 1 step on the 50
+    # fresh samples (official), the learned dynamics keep spurious action couplings in
+    # non-velocity dimensions that dominate the actor gradient (see notes/FINDINGS.md F6).
+    # Critic / model input. "state": compact global state x = [pos, vel, obstacles] as in the
+    # paper's Table 2 ("State (d)"). "obs": concatenated observations as in the official code.
+    critic_input: str = "state"
+    # Episodes are cut at T = 5 s, and the return target is the cost-to-go until the cut,
+    # which depends on the time left. time_input=True gives the critics tau (time left) as an
+    # input, so the target is consistent, and adds -dV/dtau to the HJB residual (F7).
+    # bootstrap=True instead completes the target with gamma^tau * V(x_T); with gamma=0.99/s
+    # (horizon ~100 s vs 5 s episodes) this self-bootstraps and diverged in our pilots.
+    time_input: bool = True
+    bootstrap: bool = False
+    model_buffer: int = 50_000
+    model_iters: int = 10
+    model_batch: int = 256
     seed: int = 0
     extra: dict = field(default_factory=dict)
 
@@ -95,16 +112,22 @@ def return_branch_mask(v_cons, v_ret, z):
 
 # ------------------------------------------------------------------ agent
 class EPIAgent:
-    def __init__(self, n_agents: int, obs_dim: int, act_dim: int, cfg: EPIConfig | None = None):
+    def __init__(self, n_agents: int, obs_dim: int, act_dim: int, cfg: EPIConfig | None = None,
+                 state_dim: int | None = None):
         self.cfg = cfg or EPIConfig()
         torch.manual_seed(self.cfg.seed)
         self.n, self.obs_dim, self.act_dim = n_agents, obs_dim, act_dim
-        self.state_dim = n_agents * obs_dim          # critic input: all agents' observations (official)
+        if self.cfg.critic_input == "state":
+            assert state_dim is not None, "critic_input='state' needs state_dim"
+            self.state_dim = state_dim
+        else:
+            self.state_dim = n_agents * obs_dim      # official: all agents' observations
         ja = n_agents * act_dim
         c = self.cfg
         self.actors = [PolicyNet(obs_dim, act_dim) for _ in range(n_agents)]
-        self.v_ret = [ValueNet(self.state_dim) for _ in range(n_agents)]
-        self.v_cons = [ValueNet(self.state_dim) for _ in range(n_agents)]
+        vdim = self.state_dim + (1 if self.cfg.time_input else 0)
+        self.v_ret = [ValueNet(vdim) for _ in range(n_agents)]
+        self.v_cons = [ValueNet(vdim) for _ in range(n_agents)]
         self.cost = [CostNet(self.state_dim, ja) for _ in range(n_agents)]       # task cost l_i
         self.con_cost = [CostNet(self.state_dim, ja) for _ in range(n_agents)]   # per-step c_i
         self.dyn = DynamicsNet(self.state_dim, ja)                               # shared model
@@ -119,6 +142,9 @@ class EPIAgent:
         self.std = math.sqrt(c.action_var)
         self.log_gamma = math.log(c.gamma)
         self.episodes = 0
+        self._buf = None          # replay for the model regressions
+        self._buf_n = 0
+        self._rng = np.random.default_rng(c.seed)
 
     # ---------------------------------------------------------- acting
     @torch.no_grad()
@@ -133,19 +159,22 @@ class EPIAgent:
         return torch.stack(out).numpy()
 
     # ------------------------------------------------------ value pieces
-    def _values(self, i, x):
+    # tau = time left in the episode (s). Used as an extra critic input when time_input=True.
+    def _values(self, i, x, tau=None):
+        if self.cfg.time_input:
+            x = torch.cat([x, tau], -1)
         return self.v_cons[i](x), self.v_ret[i](x)
 
-    def _z(self, i, x):
+    def _z(self, i, x, tau=None):
         c = self.cfg
         if not c.epigraph:
             return torch.zeros(x.shape[0], 1)
         with torch.no_grad():
-            vc, vr = self._values(i, x)
+            vc, vr = self._values(i, x, tau)
             return z_star(vc, vr, c.z_min, c.z_max, c.z_bias)
 
-    def _vtilde(self, i, x, z):
-        vc, vr = self._values(i, x)
+    def _vtilde(self, i, x, z, tau=None):
+        vc, vr = self._values(i, x, tau)
         if not self.cfg.epigraph:
             return vr, torch.ones_like(vr)
         mask = return_branch_mask(vc.detach(), vr.detach(), z)
@@ -158,7 +187,10 @@ class EPIAgent:
         c = self.cfg
         T = batch["obs"].shape[0]
         f32 = lambda k: torch.as_tensor(batch[k], dtype=torch.float32)
-        x, x2 = f32("obs").reshape(T, -1), f32("next_obs").reshape(T, -1)
+        if c.critic_input == "state":
+            x, x2 = f32("state"), f32("next_state")
+        else:
+            x, x2 = f32("obs").reshape(T, -1), f32("next_obs").reshape(T, -1)
         u = f32("act").reshape(T, -1)
         dt = f32("dt").reshape(T, 1)
         l = f32("l") / c.normal_factor                                     # task cost rate
@@ -167,23 +199,39 @@ class EPIAgent:
         cval = f32("c")
         G = discounted_returns(l, dt[:, 0], c.gamma)                       # (T, N)
         C = suffix_max(cval)                                               # (T, N)
+        tau = torch.flip(torch.cumsum(torch.flip(dt, [0]), 0), [0])        # (T,1) time left at x
+        tau2 = tau - dt                                                    # time left at x'
+        if c.bootstrap:
+            with torch.no_grad():
+                xT, tT = x2[-1:], tau2[-1:]
+                xin = torch.cat([xT, tT], -1) if c.time_input else xT
+                v_end = torch.cat([v(xin) for v in self.v_ret], 1)         # (1, N)
+                c_end = torch.cat([v(xin) for v in self.v_cons], 1)
+                G = G + (c.gamma ** tau)[:, :1] * v_end
+                if c.epigraph:
+                    C = torch.maximum(C, c_end)
+        self._tau, self._tau2 = tau, tau2
         logs = {}
 
-        # --- models (Eq. 17)
-        loss_dyn = ((self.dyn(x, u, dt) - x2) ** 2).mean()
-        self._step(self.opt_dyn, loss_dyn, self.dyn.parameters())
+        # --- models (Eq. 17), trained from replay
+        self._store(x, u, dt, x2, l, cval)
+        for _ in range(max(1, c.model_iters)):
+            bx, bu, bdt, bx2, bl, bc = self._sample()
+            loss_dyn = ((self.dyn(bx, bu, bdt) - bx2) ** 2).mean()
+            self._step(self.opt_dyn, loss_dyn, self.dyn.parameters())
+            for i in range(self.n):
+                lc = ((self.cost[i](bx, bu, bdt)[:, 0] - bl[:, i]) ** 2).mean() + \
+                     ((self.con_cost[i](bx, bu, bdt)[:, 0] - bc[:, i]) ** 2).mean()
+                self._step(self.opt_cost[i], lc, [*self.cost[i].parameters(), *self.con_cost[i].parameters()])
         logs["dyn"] = loss_dyn.item()
-        for i in range(self.n):
-            lc = ((self.cost[i](x, u, dt)[:, 0] - l[:, i]) ** 2).mean() + \
-                 ((self.con_cost[i](x, u, dt)[:, 0] - cval[:, i]) ** 2).mean()
-            self._step(self.opt_cost[i], lc, [*self.cost[i].parameters(), *self.con_cost[i].parameters()])
         logs["cost"] = lc.item()
 
         # --- critic
         for i in range(self.n):
             if c.epigraph:
+                xin = torch.cat([x, tau], -1) if c.time_input else x
                 for _ in range(c.cons_iters):     # official const_training x10
-                    lcons = ((self.v_cons[i](x)[:, 0] - C[:, i]) ** 2).mean()
+                    lcons = ((self.v_cons[i](xin)[:, 0] - C[:, i]) ** 2).mean()
                     self._step(self.opt_cons[i], lcons, self.v_cons[i].parameters())
             for _ in range(c.critic_iters):
                 loss, parts = self._critic_loss(i, x, x2, u, dt, l[:, i:i + 1], cval[:, i:i + 1],
@@ -199,31 +247,37 @@ class EPIAgent:
         for i in range(self.n):
             logs["actor"] = self._actor_step(i, f32("obs"), x, u, dt)
         with torch.no_grad():
-            logs["z_star_mean"] = float(self._z(0, x).mean())
-            vc, vr = self._values(0, x)
-            logs["ret_branch_frac"] = float(return_branch_mask(vc, vr, self._z(0, x)).mean()) if c.epigraph else 1.0
+            z0 = self._z(0, x, tau)
+            logs["z_star_mean"] = float(z0.mean())
+            vc, vr = self._values(0, x, tau)
+            logs["ret_branch_frac"] = float(return_branch_mask(vc, vr, z0).mean()) if c.epigraph else 1.0
         self.episodes += 1
         return logs
 
     def _critic_loss(self, i, x, x2, u, dt, l_i, c_i, G_i, C_i):
         c = self.cfg
+        tau = self._tau
         total, parts = 0.0, {}
-        z = self._z(i, x)
+        z = self._z(i, x, tau)
         # (ii) target loss (Eq. 11), plus the two branch regressions used by the official code
         if c.use_target:
-            vc, vr = self._values(i, x)
+            vc, vr = self._values(i, x, tau)
             vt = epigraph_value(vc, vr, z) if c.epigraph else vr
             tgt = torch.maximum(C_i, G_i - z) if c.epigraph else G_i
             l_t = ((vt - tgt) ** 2).mean() + ((vr - G_i) ** 2).mean()
             total = total + c.lambda_tgt * l_t
             parts["target"] = l_t.item()
-        # (i) HJB residual (Eq. 10); f from data as in the official code
+        # (i) HJB residual (Eq. 10); f from data as in the official code. With time_input the
+        # value is V(x, tau) and tau decreases at rate 1, adding -dV/dtau (finite-horizon HJB).
         if c.use_residual:
             xg = x.clone().requires_grad_(True)
-            vt, mask = self._vtilde(i, xg, z)
-            (gx,) = torch.autograd.grad(vt.sum(), xg, create_graph=True)
+            tg = tau.clone().requires_grad_(True)
+            vt, mask = self._vtilde(i, xg, z, tg)
+            gx, gt = torch.autograd.grad(vt.sum(), [xg, tg], create_graph=True, allow_unused=True)
             f = (x2 - x) / dt
             ham = (gx * f).sum(-1, keepdim=True) + mask * l_i + self.log_gamma * vt
+            if c.time_input:
+                ham = ham - gt
             res = torch.maximum(c_i - vt, ham) if c.epigraph else ham
             l_r = (res ** 2).mean()
             total = total + c.lambda_res * l_r
@@ -237,15 +291,16 @@ class EPIAgent:
 
     def _vgi_loss(self, i, x, x2, u, dt, z):
         c = self.cfg
+        tau, tau2 = self._tau, self._tau2
         # target: grad[(chi l + (1 - chi) c)] dt + gamma^dt  J^T grad V~(x')
         xg = x.clone().requires_grad_(True)
         with torch.no_grad():
-            vc0, vr0 = self._values(i, x)
+            vc0, vr0 = self._values(i, x, tau)
             chi = return_branch_mask(vc0, vr0, z) if c.epigraph else torch.ones_like(vr0)
         stage = chi * self.cost[i](xg, u, dt) + (1 - chi) * self.con_cost[i](xg, u, dt)
         (g_stage,) = torch.autograd.grad(stage.sum(), xg)
         x2g = x2.clone().requires_grad_(True)
-        vt2, _ = self._vtilde(i, x2g, self._z(i, x2))
+        vt2, _ = self._vtilde(i, x2g, self._z(i, x2, tau2), tau2)
         (g_next,) = torch.autograd.grad(vt2.sum(), x2g)
         xd = x.clone().requires_grad_(True)
         if c.vgi_jacobian == "transition":   # d x'/dx of the learned transition (correct recursion)
@@ -255,15 +310,16 @@ class EPIAgent:
         (jtv,) = torch.autograd.grad(out, xd, grad_outputs=g_next)
         target = (g_stage * dt + c.gamma ** dt * jtv).detach()
         xg2 = x.clone().requires_grad_(True)
-        vt, _ = self._vtilde(i, xg2, z)
+        vt, _ = self._vtilde(i, xg2, z, tau)
         (gv,) = torch.autograd.grad(vt.sum(), xg2, create_graph=True)
         return ((gv - target) ** 2).mean()
 
     def _actor_step(self, i, obs, x, u, dt):
         c = self.cfg
-        z = self._z(i, x)
+        tau = self._tau
+        z = self._z(i, x, tau)
         xg = x.clone().requires_grad_(True)
-        vt, mask = self._vtilde(i, xg, z)
+        vt, mask = self._vtilde(i, xg, z, tau)
         (px,) = torch.autograd.grad(vt.sum(), xg)
         px, vt = px.detach(), vt.detach()
         mu = self.actors[i](obs[:, i], dt)
@@ -278,6 +334,21 @@ class EPIAgent:
         self._step(self.opt_actor[i], loss, self.actors[i].parameters())
         return loss.item()
 
+    def _store(self, *arrs):
+        cap = self.cfg.model_buffer
+        if self._buf is None:
+            self._buf = [torch.zeros((cap, *a.shape[1:])) for a in arrs]
+        T = arrs[0].shape[0]
+        idx = (self._buf_n + torch.arange(T)) % cap
+        for b, a in zip(self._buf, arrs):
+            b[idx] = a.detach()
+        self._buf_n += T
+
+    def _sample(self):
+        n = min(self._buf_n, self.cfg.model_buffer)
+        idx = torch.as_tensor(self._rng.integers(0, n, min(n, self.cfg.model_batch)))
+        return [b[idx] for b in self._buf]
+
     def _step(self, opt, loss, params):
         opt.zero_grad()
         loss.backward()
@@ -287,6 +358,7 @@ class EPIAgent:
     # ----------------------------------------------------------- io
     def state_dict(self) -> dict:
         return {"cfg": self.cfg.__dict__, "n": self.n, "obs_dim": self.obs_dim, "act_dim": self.act_dim,
+                "state_dim": self.state_dim,
                 "actors": [a.state_dict() for a in self.actors],
                 "v_ret": [v.state_dict() for v in self.v_ret], "v_cons": [v.state_dict() for v in self.v_cons],
                 "cost": [m.state_dict() for m in self.cost], "con_cost": [m.state_dict() for m in self.con_cost],
@@ -295,7 +367,7 @@ class EPIAgent:
     @classmethod
     def from_state_dict(cls, d: dict) -> "EPIAgent":
         cfg = EPIConfig(**d["cfg"])
-        ag = cls(d["n"], d["obs_dim"], d["act_dim"], cfg)
+        ag = cls(d["n"], d["obs_dim"], d["act_dim"], cfg, state_dim=d.get("state_dim"))
         for key in ("actors", "v_ret", "v_cons", "cost", "con_cost"):
             for m, s in zip(getattr(ag, key), d[key]):
                 m.load_state_dict(s)

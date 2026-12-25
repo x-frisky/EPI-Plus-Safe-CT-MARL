@@ -70,7 +70,7 @@ def main():
     if args.algo == "epi":
         cfg = EPIConfig(seed=args.seed, **parse_overrides(args.cfg))
         tag = "epi" if cfg.epigraph else "noepi"
-        agent = EPIAgent(env.n, env.obs_dim, 2, cfg)
+        agent = EPIAgent(env.n, env.obs_dim, 2, cfg, state_dim=env.state_dim)
     else:
         cfg = MAPPOLagConfig(seed=args.seed, **parse_overrides(args.cfg))
         tag = "mappolag"
