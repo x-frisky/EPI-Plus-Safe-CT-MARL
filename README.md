@@ -3,7 +3,11 @@
 Course project (Reinforcement Learning). We re-implement and improve:
 
 > Wang, Zhang, Pu, Li, Qureshi. **Safe Continuous-time Multi-Agent Reinforcement Learning via Epigraph Form.** ICLR 2026.
-> Paper: [`paper/EPI_ICLR2026_official_proceedings.pdf`](paper/EPI_ICLR2026_official_proceedings.pdf) · [OpenReview](https://openreview.net/forum?id=U6z5Y1htbe)
+> Paper: [ICLR 2026 proceedings PDF](https://proceedings.iclr.cc/paper_files/paper/2026/file/150398ac1ba98266532afa20c3eaf303-Paper-Conference.pdf) · [OpenReview](https://openreview.net/forum?id=U6z5Y1htbe) · [ICLR poster page](https://iclr.cc/virtual/2026/poster/10009261)
+>
+> The PDF is not stored in this repo. To keep a local copy, download it into `paper/` (that folder is git-ignored).
+
+Findings about the paper and its official code so far: [`notes/FINDINGS.md`](notes/FINDINGS.md).
 
 The full plan is in [`notes/PROJECT_PLAN.md`](notes/PROJECT_PLAN.md).
 
