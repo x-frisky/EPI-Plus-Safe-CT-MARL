@@ -1,0 +1,10 @@
+{
+  "machine": "4 CPU cores, 7 GB RAM, no GPU, torch 2.16.0+cpu",
+  "note": "Cost model of the official EPI loop (scripts/benchmark_cpu.py), not the real algorithm.",
+  "runs": [
+    {"agents": 3, "threads": 1, "total_s_per_ep": 0.1247, "hours_for_30k_eps": 1.04},
+    {"agents": 6, "threads": 1, "total_s_per_ep": 0.2546, "hours_for_30k_eps": 2.12},
+    {"agents": 3, "threads": 4, "total_s_per_ep": 0.2469, "hours_for_30k_eps": 2.06}
+  ],
+  "conclusion": "Use 1 torch thread per run and run 4 runs in parallel (one per core)."
+}
