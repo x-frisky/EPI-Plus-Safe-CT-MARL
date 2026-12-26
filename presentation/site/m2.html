@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EPI+ · Algorithm and audit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="assets/theme.css">
+</head>
+<body>
+<div id="stage" data-page="m2">
+<section id="pipeline-slide">
+  <div class="head"><span class="eyebrow">05 · Architecture · click a block</span><h2 class="title">One training update per episode, in four stages</h2></div>
+  <div class="row grow" style="min-height:0;align-items:center">
+    <div class="card" style="flex:1.5"><svg class="pipeline" id="pipeline" viewBox="0 0 760 300" role="img" aria-label="EPI training pipeline"></svg></div>
+    <div class="card grow" id="pipe-detail" aria-live="polite" style="align-self:stretch"></div>
+  </div>
+  <div class="grid4">
+    <div class="card tight"><span class="tag">Centralized training</span><span class="d">Critics see the full state of all robots.</span></div>
+    <div class="card tight"><span class="tag">Decentralized execution</span><span class="d">Each policy sees only its own observation and Δt.</span></div>
+    <div class="card tight"><span class="tag">Model-based actor</span><span class="d">Gradients flow through learned dynamics.</span></div>
+    <div class="card tight"><span class="tag">Irregular Δt</span><span class="d">Every step has its own duration.</span></div>
+  </div>
+  <aside class="notes">Walk left to right and click each block. Our implementation follows the paper where it is specific and the official code where the paper is silent; every deviation is logged in notes/FINDINGS.md.</aside>
+</section>
+
+<section id="losses" class="alt">
+  <div class="head"><span class="eyebrow">06 · Model details</span><h2 class="title">Three critic losses and a Hamiltonian actor</h2></div>
+  <div class="row">
+    <div class="col grow">
+      <div class="eq"><span class="lab">(i) HJB residual, Eq. 10 (with our time-left term −∂V/∂τ, F7)</span>
+        <math display="block"><msub><mi>L</mi><mtext>res</mtext></msub><mo>=</mo><msup><mrow><mo>‖</mo><mi>max</mi><mo>{</mo><mi>c</mi><mo>−</mo><mover><mi>V</mi><mo>~</mo></mover><mo>,</mo><mspace width="0.3em"/><msub><mo>∇</mo><mi>x</mi></msub><mover><mi>V</mi><mo>~</mo></mover><mo>·</mo><mi>f</mi><mo>−</mo><msub><mo>∂</mo><mi>z</mi></msub><mover><mi>V</mi><mo>~</mo></mover><mspace width="0.1em"/><mi>l</mi><mo>+</mo><mi>ln</mi><mi>γ</mi><mspace width="0.1em"/><mover><mi>V</mi><mo>~</mo></mover><mo>−</mo><msub><mo>∂</mo><mi>τ</mi></msub><mover><mi>V</mi><mo>~</mo></mover><mo>}</mo><mo>‖</mo></mrow><mn>2</mn></msup></math></div>
+      <div class="eq"><span class="lab">(ii) Target loss, Eq. 11</span>
+        <math display="block"><msub><mi>L</mi><mtext>tgt</mtext></msub><mo>=</mo><msup><mrow><mo>‖</mo><mi>max</mi><mo>{</mo><munder><mi>max</mi><mrow><mi>s</mi><mo>≥</mo><mi>t</mi></mrow></munder><mi>c</mi><mo>,</mo><mspace width="0.2em"/><mi>G</mi><mo>−</mo><msup><mi>z</mi><mo>*</mo></msup><mo>}</mo><mo>−</mo><mover><mi>V</mi><mo>~</mo></mover><mo>‖</mo></mrow><mn>2</mn></msup></math></div>
+      <div class="eq"><span class="lab">(iii) Value-gradient iteration, Eq. 12 (transition Jacobian, F5)</span>
+        <math display="block"><msub><mo>∇</mo><mi>x</mi></msub><mover><mi>V</mi><mo>~</mo></mover><mo>(</mo><msub><mi>x</mi><mi>t</mi></msub><mo>)</mo><mo>≈</mo><mo>∇</mo><mo>(</mo><mi>χ</mi><mi>l</mi><mo>+</mo><mo>(</mo><mn>1</mn><mo>−</mo><mi>χ</mi><mo>)</mo><mi>c</mi><mo>)</mo><mi>Δ</mi><mi>t</mi><mo>+</mo><msup><mi>γ</mi><mrow><mi>Δ</mi><mi>t</mi></mrow></msup><msup><mrow><mo>(</mo><mfrac><mrow><mo>∂</mo><msub><mi>x</mi><mrow><mi>t</mi><mo>+</mo><mi>Δ</mi><mi>t</mi></mrow></msub></mrow><mrow><mo>∂</mo><msub><mi>x</mi><mi>t</mi></msub></mrow></mfrac><mo>)</mo></mrow><mo>⊤</mo></msup><msub><mo>∇</mo><mi>x</mi></msub><mover><mi>V</mi><mo>~</mo></mover><mo>(</mo><msub><mi>x</mi><mrow><mi>t</mi><mo>+</mo><mi>Δ</mi><mi>t</mi></mrow></msub><mo>)</mo></math></div>
+    </div>
+    <div class="col grow">
+      <div class="eq"><span class="lab">Outer step: smallest feasible budget, Eq. 8</span>
+        <math display="block"><msup><mi>z</mi><mo>*</mo></msup><mo>=</mo><mi>min</mi><mo>{</mo><mi>z</mi><mo>:</mo><mi>max</mi><mo>(</mo><msub><mi>V</mi><mtext>cons</mtext></msub><mo>,</mo><msub><mi>V</mi><mtext>ret</mtext></msub><mo>−</mo><mi>z</mi><mo>)</mo><mo>≤</mo><mn>0</mn><mo>}</mo></math></div>
+      <div class="eq"><span class="lab">Actor: minimize the epigraph Hamiltonian, Eq. 18–19</span>
+        <math display="block"><msub><mi>L</mi><mtext>actor</mtext></msub><mo>=</mo><mi>𝔼</mi><mo>[</mo><msub><mo>∇</mo><mi>x</mi></msub><mover><mi>V</mi><mo>~</mo></mover><mo>·</mo><msub><mover><mi>f</mi><mo>^</mo></mover><mi>ξ</mi></msub><mo>(</mo><mi>x</mi><mo>,</mo><mi>a</mi><mo>)</mo><mo>−</mo><msub><mo>∂</mo><mi>z</mi></msub><mover><mi>V</mi><mo>~</mo></mover><mspace width="0.1em"/><msub><mover><mi>l</mi><mo>^</mo></mover><mi>φ</mi></msub><mo>(</mo><mi>x</mi><mo>,</mo><mi>a</mi><mo>)</mo><mo>+</mo><mi>ln</mi><mi>γ</mi><mspace width="0.1em"/><mover><mi>V</mi><mo>~</mo></mover><mo>]</mo></math></div>
+      <table class="tbl"><tr><th>Network</th><th>Input</th><th>Layers</th></tr>
+        <tr><td>V<sub>ret</sub>, V<sub>cons</sub></td><td>global state, time left τ</td><td class="mono">128-128-1</td></tr>
+        <tr><td>Dynamics f<sub>ξ</sub></td><td>state, joint action, Δt</td><td class="mono">128-128-d</td></tr>
+        <tr><td>Costs l<sub>φ</sub>, c<sub>φ</sub></td><td>state, joint action, Δt</td><td class="mono">128-128-1</td></tr>
+        <tr><td>Policy π<sub>θ</sub></td><td>own observation, Δt</td><td class="mono">128-128-64-2</td></tr></table>
+    </div>
+  </div>
+  <aside class="notes">One sentence per loss: the target anchors values to real rollouts, the residual enforces the HJB equation, and VGI makes the value gradients right, which matters most because the actor uses exactly those gradients.</aside>
+</section>
+
+<section id="findings">
+  <div class="head"><span class="eyebrow">07 · Audit of the paper and the official code</span><h2 class="title">Seven findings, each backed by a test or a measurement</h2></div>
+  <div class="grid2">
+    <div class="col">
+      <div class="finding rise" style="--i:1"><span class="id">F1</span><div><b>The oscillator's ground-truth safety filter never activates.</b><span class="small">The barrier depends on positions, the control on accelerations, so ∇hᵀB = 0. We replaced it with a high-order CBF: 4/200 violations become 0/200.</span></div></div>
+      <div class="finding rise" style="--i:2"><span class="id">F2</span><div><b>The official simulator's physics change with Δt.</b><span class="small">Velocity is damped once per step, not per second. Ours damps as a rate, as the paper's equation says.</span></div></div>
+      <div class="finding rise" style="--i:3"><span class="id">F3</span><div><b>Smaller mismatches.</b><span class="small">z range (code 50 vs paper 10), unstated contact forces, unstated Δt sampling.</span></div></div>
+      <div class="finding rise" style="--i:4"><span class="id">F4</span><div><b>z* in the code is a heuristic, not Eq. 8.</b><span class="small">We implement the paper's closed form.</span></div></div>
+    </div>
+    <div class="col">
+      <div class="finding rise" style="--i:5"><span class="id">F5</span><div><b>The value-gradient target drops the identity in the Jacobian.</b><span class="small">On a linear system with an exact value, ours matches exactly; the code's form is off by more than 0.1.</span></div></div>
+      <div class="finding rise" style="--i:6"><span class="id">F6</span><div><b>The actor followed false links in the learned model.</b><span class="small">False links measured 1.87 against a true block of 2.83. With the paper's global state they drop to 0.65. <b>Needed before EPI learned.</b></span></div></div>
+      <div class="finding rise" style="--i:7"><span class="id">F7</span><div><b>The return critic must know the time left.</b><span class="small">Adding τ took Formation from distance 0.71 to 0.39 at 1,000 episodes, with zero collisions. <b>Needed before EPI learned.</b></span></div></div>
+    </div>
+  </div>
+  <aside class="notes">This is our answer to "what did you learn by re-implementing it". Every finding has a test in tests/ or a measurement in notes/FINDINGS.md.</aside>
+</section>
+
+<section id="faq2" class="statement">
+  <div class="head"><span class="eyebrow">FAQ · Algorithm &amp; audit</span><h2 class="title">Questions we expect</h2></div>
+  <div class="faq">
+    <details><summary>Did you use the authors' code?</summary><p>No. We wrote our own PyTorch implementation from the paper and used the official code only as a reference to compare against. That comparison is where findings F2–F5 come from.</p></details>
+    <details><summary>Why does the actor need a learned dynamics model?</summary><p>The actor minimizes the Hamiltonian, which contains the system dynamics f(x, a). Gradients with respect to the action must flow through f, so EPI learns f from data. F6 showed that errors in this model's action gradients misled the actor.</p></details>
+    <details><summary>How do you know your findings are real bugs and not your own mistakes?</summary><p>Each one is checked by a test with a known answer. For example, F5 uses a linear system whose exact value function is known in closed form, and F1 uses the exact LQR solution.</p></details>
+    <details><summary>What is value-gradient iteration?</summary><p>It trains the critic's gradient directly, by matching it to the gradient of a one-step Bellman target. The actor uses that gradient, so getting it right matters more than getting the value itself exactly right.</p></details>
+  </div>
+  <aside class="notes">Right arrow continues to Member 3.</aside>
+</section>
+
+</div>
+<script src="assets/sim.js"></script>
+<script src="assets/data.js"></script>
+<script src="assets/deck.js"></script>
+<script src="assets/widgets.js"></script>
+</body>
+</html>

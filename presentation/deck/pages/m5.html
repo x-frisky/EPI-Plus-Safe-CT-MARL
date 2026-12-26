@@ -1,0 +1,76 @@
+<section id="upgrades">
+  <div class="head"><span class="eyebrow">15 · Our method</span><h2 class="title">EPI+: four upgrades, one per weakness the paper admits</h2></div>
+  <div class="grid4">
+    <div class="card rise" style="--i:1"><span class="badge">U1</span><span class="k">Uncertainty-aware model</span><span class="tag">Target: noise</span><span class="d">Ensemble of 5 dynamics models; the actor plans against mean + κ·spread.</span></div>
+    <div class="card rise" style="--i:2"><span class="badge c">U2</span><span class="k">Δt-consistent critic</span><span class="tag">Target: large Δt</span><span class="d">Exact one-step residual instead of the first-order HJB form, trained over a wider Δt range.</span></div>
+    <div class="card rise" style="--i:3"><span class="badge">U3</span><span class="k">Safety shield</span><span class="tag">Target: no guarantee</span><span class="d">Second-order CBF filter on each robot's action at run time, decentralized.</span></div>
+    <div class="card rise" style="--i:4"><span class="badge c">U4</span><span class="k">Dynamic scenes</span><span class="tag">Target: fixed layouts</span><span class="d">Nearest-obstacle observations, fixed obstacle slots for the critic, random spawns in training.</span></div>
+  </div>
+  <div class="card tight note"><span class="d">Every upgrade is a switch. With all switches off, EPI+ is exactly our EPI, so each result is a clean comparison.</span></div>
+  <aside class="notes">Stress that the targets come from the paper's own appendix.</aside>
+</section>
+
+<section id="stress" class="alt">
+  <div class="head"><span class="eyebrow">16 · Results · 3 seeds × 100 held-out episodes</span><h2 class="title">EPI vs EPI+ under stress: where it helps, where it does not</h2></div>
+  <div class="controls"><label for="plus-view">Test <select id="plus-view">
+    <option value="shield">shield on / off (U3)</option><option value="spawn">obstacle appears mid-episode (U4)</option>
+    <option value="noise">process noise (U1)</option><option value="dt">fixed decision interval (U2)</option></select></label>
+    <label for="plus-metric">Metric <select id="plus-metric"><option value="violation_rate">collision rate</option><option value="final_dist">final distance</option></select></label></div>
+  <div class="row grow" style="min-height:0">
+    <div class="card" style="flex:1.65"><div class="chart-box" style="height:540px"><canvas id="plus-chart" aria-label="EPI versus EPI+ stress test results"></canvas></div></div>
+    <div class="card grow" id="plus-notes" aria-live="polite"></div>
+  </div>
+  <aside class="notes">Step through the four tests. Name the upgrade responsible for each one and say plainly where EPI+ does not win: noise (U1) and fixed Δt (U2).</aside>
+</section>
+
+<section id="ablation-slide">
+  <div class="head"><span class="eyebrow">17 · Each upgrade alone</span><h2 class="title">The shield works; U1 and U2 need more work</h2></div>
+  <div id="ablation"></div>
+  <div class="grid3">
+    <div class="card tight note ok"><span class="tag">Worked</span><span class="d"><b>U3 shield</b> cuts collisions where EPI is unsafe and costs nothing in distance to goal.</span></div>
+    <div class="card tight note bad"><span class="tag">Did not work yet</span><span class="d"><b>U1</b> raised collisions on its own; <b>U2</b> made the final distance several times worse. Both need tuning.</span></div>
+    <div class="card tight note"><span class="tag">Mixed</span><span class="d"><b>U4</b> lets the policy see new obstacles, but it must be paired with the shield to stay safe.</span></div>
+  </div>
+  <aside class="notes">Red numbers are worse than the EPI row. The honest summary: one upgrade clearly works, two did not within our budget, one helps only with the shield.</aside>
+</section>
+
+<section id="sandbox" class="alt" style="gap:18px;padding-top:120px;padding-bottom:110px">
+  <div class="head"><span class="eyebrow">18 · Live sandbox · trained networks in your browser</span><h2 class="title" style="font-size:52px">Click either arena to drop an obstacle in their path</h2></div>
+  <div class="controls">
+    <button class="btn primary" id="sb-play">Pause</button><button class="btn" id="sb-reset">Restart</button>
+    <label for="sb-scen">Scenario <select id="sb-scen"></select></label>
+    <label for="sb-dt">Δt <input type="range" id="sb-dt" min="0.02" max="0.25" step="0.01" value="0.1"><output id="sb-dt-out"></output></label>
+    <label for="sb-noise">noise σ <input type="range" id="sb-noise" min="0" max="1" step="0.05" value="0"><output id="sb-noise-out"></output></label>
+    <label><input type="checkbox" id="sb-shield" checked> EPI+ shield</label><label><input type="checkbox" id="sb-auto"> auto-spawn</label>
+  </div>
+  <div class="sandbox">
+    <div class="side epi"><header><h3>EPI (base paper)</h3><span class="xs">sees only the original obstacles</span></header>
+      <div class="canvas-box"><canvas id="sb-left" aria-label="EPI policy arena"></canvas><div class="hud" id="sb-left-hud"></div></div><div class="stats" id="sb-left-stats"></div></div>
+    <div class="side plus"><header><h3>EPI+ (ours)</h3><span class="xs">nearest obstacles + CBF shield</span></header>
+      <div class="canvas-box"><canvas id="sb-right" aria-label="EPI+ policy arena"></canvas><div class="hud" id="sb-right-hud"></div></div><div class="stats" id="sb-right-stats"></div></div>
+  </div>
+  <p class="xs" id="sb-parity"></p>
+  <aside class="notes">Click in either arena: the obstacle appears in both at the same spot. EPI cannot see it and often flies through (red ring = collision). EPI+ sees it, and the shield deflects it (dashed green ring = shield correction). Then raise Δt and noise.</aside>
+</section>
+
+<section id="conclusion">
+  <div class="head"><span class="eyebrow">19 · Conclusion</span><h2 class="title">Reproduced, audited, and made safer where it mattered</h2></div>
+  <div id="final-table"></div>
+  <div class="grid3">
+    <div class="card tight"><span class="tag">Reproduced</span><span class="d">A clean PyTorch EPI, five tasks, an exact-answer oscillator and the paper's baselines, with 3 seeds on Kaggle.</span></div>
+    <div class="card tight"><span class="tag">Audited</span><span class="d">Seven findings; two (F6, F7) were needed before EPI learned at all.</span></div>
+    <div class="card tight"><span class="tag">Limits</span><span class="d">2-D tasks only; the shield assumes known robot dynamics and obstacle shapes; U1 and U2 need tuning.</span></div>
+  </div>
+  <aside class="notes">Read the headline row for Target: EPI collides in about 40% of episodes, EPI with our shield in about 16%. Then the three cards. Code, tests and logs: github.com/x-frisky/EPI-Plus-Safe-CT-MARL.</aside>
+</section>
+
+<section id="faq5" class="statement">
+  <div class="head"><span class="eyebrow">FAQ · EPI+</span><h2 class="title">Questions we expect</h2></div>
+  <div class="faq">
+    <details><summary>Is the shield a safety guarantee?</summary><p>It enforces a second-order CBF condition at every step for known robot dynamics and known obstacle shapes. With discrete decisions and the actuator limit |u| ≤ 1 it is not a formal proof for every Δt, which is why collisions do not reach exactly zero. We report the measured rate.</p></details>
+    <details><summary>If U1 and U2 did not help, why present them?</summary><p>Because they were designed and tested properly, and a measured negative result is still a result. It tells the next team where the paper's weaknesses are hard to fix, and it keeps our positive claim about the shield credible.</p></details>
+    <details><summary>Why does EPI+ end farther from the goal than EPI?</summary><p>The per-upgrade runs point to U2: on its own it made the final distance several times worse. EPI+ also trains on harder episodes with random obstacles and wider Δt, which slows learning within the same budget.</p></details>
+    <details><summary>What would you do with more time?</summary><p>Tune U1's κ and U2's Δt range, run 5+ seeds, and move to MuJoCo robots. The shield could also be made learning-aware, so the policy learns to need fewer corrections.</p></details>
+  </div>
+  <aside class="notes">Last slide. Thank the audience and invite questions.</aside>
+</section>

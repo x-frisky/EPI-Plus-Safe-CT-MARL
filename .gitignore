@@ -7,3 +7,4 @@ results/runs/
 *.egg-info/
 paper/*.pdf
 kaggle_jobs/
+.ref/

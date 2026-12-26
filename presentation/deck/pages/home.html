@@ -1,0 +1,32 @@
+<section id="cover" class="statement" style="flex-direction:row;align-items:center;gap:72px">
+  <div class="col" style="flex:1.1;gap:30px">
+    <span class="eyebrow rise">Reinforcement Learning · Course project</span>
+    <h1 class="hero-title rise" style="--i:1">Safe robot teams, <span class="grad">rebuilt and improved</span></h1>
+    <p class="lead rise" style="--i:2">We re-implemented an ICLR 2026 method for safe multi-robot control, audited it against the authors' code, and added a safety layer that cuts collisions where the original is unsafe.</p>
+    <div class="card tight rise" style="--i:3;max-width:1000px"><span class="tag">Base paper</span>
+      <span class="small">Wang, Zhang, Pu, Li, Qureshi. <i>Safe Continuous-time Multi-Agent Reinforcement Learning via Epigraph Form.</i> ICLR 2026, Purdue University.</span></div>
+    <div class="row rise" style="--i:4;gap:12px"><span class="pill"><span class="dot"></span>Live demos inside</span><span class="pill"><span class="dot v"></span>5 presenters</span><span class="pill"><span class="dot c"></span><span id="nruns">Trained on Kaggle</span></span></div>
+  </div>
+  <div class="canvas-box rise" style="--i:2;width:720px;height:720px;flex:none"><canvas id="hero-canvas" aria-label="Trained policy flying the Formation task"></canvas><div class="hud" id="hero-hud"></div></div>
+  <aside class="notes">Member 1 opens. One sentence: an ICLR 2026 paper on safe multi-robot RL, which we rebuilt, audited and improved. The animation is not a video: it is our trained neural network running live in the browser.</aside>
+</section>
+
+<section id="team">
+  <div class="head"><span class="eyebrow">Presentation outline</span><h2 class="title">Five presenters, five parts</h2></div>
+  <div class="grid3" id="team-cards">
+    <a class="card rise" style="--i:1" href="m1.html"><span class="badge">1</span><span class="tag" data-member="1"></span><span class="k">Problem &amp; theory</span><span class="d">Why safe continuous-time multi-agent RL is hard, and the epigraph trick. Interactive plot and 3D value surface.</span></a>
+    <a class="card rise" style="--i:2" href="m2.html"><span class="badge c">2</span><span class="tag" data-member="2"></span><span class="k">Algorithm &amp; audit</span><span class="d">The EPI training loop, its losses, and seven findings from checking the paper against the code.</span></a>
+    <a class="card rise" style="--i:3" href="m3.html"><span class="badge">3</span><span class="tag" data-member="3"></span><span class="k">Environments</span><span class="d">The robot tasks, live and interactive: drop obstacles in front of a trained policy. Irregular time steps and the oscillator bug.</span></a>
+    <a class="card rise" style="--i:4" href="m4.html"><span class="badge c">4</span><span class="tag" data-member="4"></span><span class="k">Tests &amp; reproduction</span><span class="d">63 automated tests, editable code you can break, and EPI against the paper's baselines.</span></a>
+    <a class="card rise" style="--i:5" href="m5.html"><span class="badge">5</span><span class="tag" data-member="5"></span><span class="k">EPI+ &amp; live demo</span><span class="d">Our four upgrades, what worked and what did not, and a split-screen sandbox: EPI vs EPI+.</span></a>
+    <div class="card rise" style="--i:6"><span class="badge c">?</span><span class="tag">Every part</span><span class="k">Ends with an FAQ</span><span class="d">Each presenter's last slide answers the questions we expect. Click a question to open its answer.</span></div>
+  </div>
+  <aside class="notes">Click a card to open that presenter's page. The arrow keys also move straight from one presenter's last slide to the next presenter's first slide.</aside>
+</section>
+
+<section id="glance-slide" class="alt">
+  <div class="head"><span class="eyebrow">Results at a glance</span><h2 class="title">What we can show the examiner</h2></div>
+  <div class="grid3" id="glance"></div>
+  <div class="card tight note"><span class="small"><b>Honest result.</b> The safety shield (U3) is our clear improvement. The other three upgrades (U1, U2, U4) did not beat the original on standard episodes within our training budget, and we show that data too.</span></div>
+  <aside class="notes">These three numbers are computed live from the Kaggle results embedded in this page. Keep the honest caveat: examiners respect a measured negative result more than an overclaim.</aside>
+</section>

@@ -88,7 +88,7 @@ def main():
             for setting in stress[0]:
                 if isinstance(stress[0][setting], dict):
                     g["stress"][setting] = {k: agg([s[setting][k] for s in stress])
-                                            for k in ("violation_rate", "mean_dist", "reward", "collisions")}
+                                            for k in ("violation_rate", "mean_dist", "final_dist", "reward", "collisions")}
         summary[f"{m}|{sc}"] = g
 
     OUT.write_text(json.dumps({"groups": summary, "n_runs": len(per_run)}, indent=1))

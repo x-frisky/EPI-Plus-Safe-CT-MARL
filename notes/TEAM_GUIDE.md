@@ -11,22 +11,25 @@ We re-implemented **EPI** ("Safe Continuous-time Multi-Agent RL via Epigraph For
 
 All training runs on Kaggle.
 
-## Who presents what (16 slides)
+## Who presents what
 
-| Member | Slides | Live part to drive |
-|---|---|---|
-| 1 · Problem & theory | 1 title, 2 problem, 3 epigraph form, 4 value landscape (3D) | Drag the **z slider** (slide 3), tick "show penalty version"; drag to rotate the 3D surface and switch Epigraph/Penalty (slide 4) |
-| 2 · Algorithm | 5 pipeline, 6 critic and actor, 7 findings F1–F7 | Click each pipeline block to show its equation |
-| 3 · Environments | 8 environments, 9 oscillator (F1) | Switch scenarios and press **Resample episode** (slide 8); set v₁ high and v₂ negative to show the paper's CBF crossing the limit (slide 9) |
-| 4 · Tests & reproduction | 10 test suite, 11 live code, 12 reproduction results | Filter the test list (e.g. "shield"); press **Insert a bug** → **Run tests** → **Reset code**; switch scenario and curve |
-| 5 · EPI+ & demo | 13 upgrades, 14 EPI+ results, 15 live sandbox, 16 conclusion | Step through the stress tests (slide 14); in the sandbox, **click in an arena to drop an obstacle**, then raise Δt and noise |
+The presentation is a small website: a hub page plus one page per member, in the same style as our FYP defense deck. Each member's page ends with an FAQ slide; click a question to open its answer. Pressing → on a member's last slide opens the next member's page.
 
-Presenter notes for every slide: press **N**. All slides: **O**. Arrow keys move between slides. The timer shows the time since the current member's first slide.
+| Page | Member | Slides | Live part to drive |
+|---|---|---|---|
+| `index.html` | 1 opens | Cover (live trained policy), outline, results at a glance | Click a member card to jump to that page |
+| `m1.html` | 1 · Problem & theory | Problem, base paper, epigraph trick, 3D value surface, FAQ | Drag the **z slider**, tick the penalty box; drag to rotate the 3D surface |
+| `m2.html` | 2 · Algorithm & audit | Pipeline, losses and networks, findings F1–F7, FAQ | Click each pipeline block |
+| `m3.html` | 3 · Environments | Live arena, irregular Δt, oscillator bug (F1), FAQ | **Click the arena to drop an obstacle**, switch scenarios; **Resample episode**; set v₁ high and v₂ negative |
+| `m4.html` | 4 · Tests & reproduction | Test suite, live code, learning curves, summary table, FAQ | Filter tests ("shield"); **Insert a bug** → **Run tests** → **Reset code**; switch scenario and curve |
+| `m5.html` | 5 · EPI+ & demo | Upgrades, stress tests, each upgrade alone, sandbox, conclusion, FAQ | Step through the tests; in the sandbox **click to drop obstacles**, raise Δt and noise |
+
+Keys: ← → move between slides (and pages), **N** shows presenter notes, **T** switches light/dark. Put your names in the `TEAM` list at the top of `presentation/deck/deck.js`, then rebuild.
 
 ## Running the presentation
 
-- Online: the published page (private; share it from its Share menu).
-- Offline: open `presentation/EPI_plus_presentation.html` in Chrome or Firefox. The 3D view and charts load their libraries from a CDN, so they need internet; everything else works offline.
+- Online: the published page (private until you share it from its Share menu).
+- Offline: open `presentation/site/index.html` in Chrome or Firefox. Charts and the 3D view load their libraries from a CDN, so they need internet.
 
 ## Re-running experiments (no load on your laptop)
 
@@ -55,7 +58,7 @@ Run groups are defined in `scripts/run_batch.py`:
 .venv/bin/python scripts/aggregate_results.py
 .venv/bin/python scripts/export_demo.py results/runs/epistress_formation_s113 --as epi
 .venv/bin/python scripts/export_demo.py results/runs/epiplus_formation_s113 --as epiplus
-.venv/bin/python scripts/build_presentation.py
+.venv/bin/python scripts/build_deck.py
 ```
 
 ## Questions to expect

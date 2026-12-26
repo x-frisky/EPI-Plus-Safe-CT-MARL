@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EPI+ · Problem and theory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="assets/theme.css">
+</head>
+<body>
+<div id="stage" data-page="m1">
+<section id="problem">
+  <div class="head"><span class="eyebrow">01 · The problem</span><h2 class="title">Several robots, continuous time, and collisions that must not happen</h2></div>
+  <div class="grid3">
+    <div class="card rise" style="--i:1"><span class="badge">Δt</span><span class="k">Continuous time</span><span class="d">Real controllers act at irregular intervals. Standard RL assumes a fixed step and degrades when Δt changes. The continuous-time version is the Hamilton–Jacobi–Bellman (HJB) equation, learned with a physics-informed network.</span></div>
+    <div class="card rise" style="--i:2"><span class="badge c">c≤0</span><span class="k">Hard safety</span><span class="d">A collision is a constraint c(x) ≤ 0. Written as a penalty, it makes the value function jump at the obstacle edge, and a smooth network cannot fit a jump.</span></div>
+    <div class="card rise" style="--i:3"><span class="badge">N</span><span class="k">Many agents</span><span class="d">Each robot decides from its own observation. Training uses the full state. Task: reach your goal, keep formation, avoid obstacles and each other.</span></div>
+  </div>
+  <div class="eq rise" style="--i:4"><span class="lab">Constrained problem (paper Eq. 2)</span>
+    <math display="block"><mi>v</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><munder><mo movablelimits="false">min</mo><mi>u</mi></munder><msubsup><mo>∫</mo><mi>t</mi><mi>∞</mi></msubsup><msup><mi>γ</mi><mrow><mi>τ</mi><mo>−</mo><mi>t</mi></mrow></msup><mi>l</mi><mo>(</mo><mi>x</mi><mo>(</mo><mi>τ</mi><mo>)</mo><mo>,</mo><mi>u</mi><mo>(</mo><mi>τ</mi><mo>)</mo><mo>)</mo><mspace width="0.2em"/><mi>d</mi><mi>τ</mi><mspace width="1em"/><mtext>s.t.</mtext><mspace width="0.5em"/><mi>c</mi><mo>(</mo><mi>x</mi><mo>(</mo><mi>τ</mi><mo>)</mo><mo>)</mo><mo>≤</mo><mn>0</mn><mspace width="0.4em"/><mo>∀</mo><mi>τ</mi><mo>≥</mo><mi>t</mi></math></div>
+  <aside class="notes">Three difficulties at once. Stress the second: a penalty makes the value function discontinuous, and neural networks trained on the HJB equation cannot represent that. This motivates the epigraph form.</aside>
+</section>
+
+<section id="paper" class="alt">
+  <div class="head"><span class="eyebrow">02 · The base paper</span><h2 class="title">EPI: solve the constrained problem through its epigraph</h2></div>
+  <div class="row">
+    <div class="col grow">
+      <div class="card"><span class="tag">Idea</span><span class="k">Add a cost budget z</span><span class="d">Instead of one value with a penalty, learn two smooth critics: the future cost V<sub>ret</sub> and the worst future constraint V<sub>cons</sub>. Their maximum against z is continuous everywhere.</span></div>
+      <div class="eq"><span class="lab">Epigraph value (Eq. 9) and the original value (Lemma 3.1)</span>
+        <math display="block"><mover><mi>V</mi><mo>~</mo></mover><mo>(</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo>)</mo><mo>=</mo><mi>max</mi><mo>{</mo><msub><mi>V</mi><mtext>cons</mtext></msub><mo>(</mo><mi>x</mi><mo>)</mo><mo>,</mo><msub><mi>V</mi><mtext>ret</mtext></msub><mo>(</mo><mi>x</mi><mo>)</mo><mo>−</mo><mi>z</mi><mo>}</mo><mspace width="1.5em"/><mi>v</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><mi>min</mi><mo>{</mo><mi>z</mi><mo>:</mo><mover><mi>V</mi><mo>~</mo></mover><mo>(</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo>)</mo><mo>≤</mo><mn>0</mn><mo>}</mo></math></div>
+    </div>
+    <div class="col" style="width:640px">
+      <div class="card tight"><span class="tag">What the paper reports</span><span class="d">Lower cost and fewer violations than MAPPO-Lagrangian and penalty baselines on continuous-time multi-particle and MuJoCo tasks.</span></div>
+      <div class="card tight"><span class="tag">What the paper admits (appendix)</span><span class="d">Fails under medium and high noise · worse as Δt grows · safety is learned, never enforced · fixed layouts only.</span></div>
+      <div class="card tight note"><span class="d">These four admitted weaknesses are the targets of our upgrades, presented by Member 5.</span></div>
+    </div>
+  </div>
+  <aside class="notes">Give the one-line idea: learn two smooth critics and combine them with a max. Then point to the right column: the weaknesses come from the paper's own appendix, not from us choosing easy targets.</aside>
+</section>
+
+<section id="epigraph">
+  <div class="head"><span class="eyebrow">03 · Key idea · interactive</span><h2 class="title">The epigraph trick turns a jump into a fold</h2></div>
+  <div class="row grow" style="min-height:0">
+    <div class="col" style="flex:1.35">
+      <div class="canvas-box grow"><canvas id="epi-plot" aria-label="Epigraph value as the maximum of two curves"></canvas></div>
+      <div class="controls"><label for="z-slider">budget z <input type="range" id="z-slider" min="0" max="2.5" step="0.01" value="1.0"><output id="z-out">1.00</output></label>
+        <label><input type="checkbox" id="show-penalty"> show the penalty version</label></div>
+      <div class="legend"><span style="color:var(--epi)"><i></i>V<sub>ret</sub> − z</span><span style="color:var(--safe)"><i></i>V<sub>cons</sub></span><span style="color:var(--plus)"><i></i>Ṽ = max(·,·)</span><span style="color:var(--bad)"><i></i>penalty value</span></div>
+    </div>
+    <div class="col grow">
+      <div class="card"><span class="tag">Try it</span><span class="d">Drag <b>z</b>. Where the violet curve follows the cyan one, the robot chases its goal. Where it follows the green one, it protects the constraint.</span></div>
+      <div class="card"><span class="tag">Why it matters</span><span class="d">Tick the penalty version: it has a cliff at the obstacle edge. A smooth network cannot fit that cliff, so its gradients there are wrong, and the actor follows those gradients.</span></div>
+    </div>
+  </div>
+  <aside class="notes">Drag the slider live. Point out that z decides which branch is active. Then tick the penalty box and show the cliff.</aside>
+</section>
+
+<section id="landscape" class="alt">
+  <div class="head"><span class="eyebrow">04 · 3D · drag to rotate</span><h2 class="title">The same idea over a whole arena</h2></div>
+  <div class="row grow" style="min-height:0">
+    <div class="canvas-box" id="surf-box" style="flex:1.6"><canvas id="surf-canvas" aria-label="3D value surface over the Formation arena"></canvas><div class="hud" id="surf-hud"></div></div>
+    <div class="col grow">
+      <div class="controls"><button class="btn on" id="surf-epi">Epigraph Ṽ</button><button class="btn" id="surf-pen">Penalty value</button></div>
+      <div class="card"><span class="d">Height is the value for one robot of the Formation task: goal at the green marker, two obstacles. The penalty surface has walls. The epigraph surface rises smoothly, so its slope steers the robot around obstacles instead of into a cliff.</span></div>
+      <p class="xs">Illustrative values built from the real Formation layout (distance cost and obstacle gaps), not a trained network. Drag to rotate, scroll to zoom.</p>
+    </div>
+  </div>
+  <aside class="notes">Drag to rotate, switch between the two surfaces. Smooth surfaces have useful gradients: that is why the epigraph form trains.</aside>
+</section>
+
+<section id="faq1" class="statement">
+  <div class="head"><span class="eyebrow">FAQ · Problem &amp; theory</span><h2 class="title">Questions we expect</h2></div>
+  <div class="faq">
+    <details><summary>Why not just add a large penalty for collisions?</summary><p>A penalty makes the value function jump at the obstacle boundary. The critic is trained on the HJB equation, which needs gradients, and a jump has no useful gradient. The epigraph form replaces the jump with the maximum of two smooth functions.</p></details>
+    <details><summary>Why continuous time instead of ordinary discrete-step RL?</summary><p>Real robots make decisions at irregular moments. A discrete-time method learns for one fixed step size and degrades when the step changes. Continuous-time RL learns the underlying dynamics, so any Δt can be used.</p></details>
+    <details><summary>What does the budget z mean physically?</summary><p>z is the largest future cost we are willing to accept. The smallest z for which the epigraph value is still safe equals the best achievable cost, so searching over z recovers the original constrained answer (Lemma 3.1).</p></details>
+    <details><summary>Is this a guarantee of safety?</summary><p>No. EPI learns to be safe and reports a violation rate. That is exactly the weakness our shield (U3) addresses, presented by Member 5.</p></details>
+  </div>
+  <aside class="notes">Open a question only if asked; otherwise move on with the right arrow, which goes to Member 2's page.</aside>
+</section>
+
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="assets/sim.js"></script>
+<script src="assets/data.js"></script>
+<script src="assets/deck.js"></script>
+<script src="assets/widgets.js"></script>
+</body>
+</html>
