@@ -1,3 +1,18 @@
+<section id="improve" class="statement">
+  <div class="head"><span class="eyebrow">15 · Our contribution, measured</span><h2 class="title">Where we beat the paper's method</h2></div>
+  <div class="grid3" id="improve-cards">
+    <div class="card rise" style="--i:1"><span class="tag">1 · Our fixes F6 + F7</span><span class="big grad" style="font-size:80px">90% → 0%</span>
+      <span class="d">EPI exactly as published did not learn in our faithful setup: on Formation after 1,000 episodes it ended <b>0.92</b> from the goal and collided in <b>90%</b> of test episodes. With our two fixes: <b>0.39</b> and <b>0%</b>.</span>
+      <span class="xs">Pilot runs, 1 seed, 20 test episodes. With the fixes and full training (30k episodes, 3 seeds): distance 0.08.</span></div>
+    <div class="card rise" style="--i:2"><span class="tag">2 · Our shield U3</span><span class="big grad" style="font-size:80px" id="imp-shield">–</span>
+      <span class="d" id="imp-shield-d"></span><span class="xs">Same trained policies, shield on vs off, 100 held-out episodes per seed.</span></div>
+    <div class="card rise" style="--i:3"><span class="tag">3 · Tested and rejected</span><span class="big" style="font-size:80px;color:var(--bad)">U1, U2</span>
+      <span class="d">The ensemble model (U1) and the discrete residual (U2) made results <b>worse</b> in our budget. We report them as negative results and leave them out of the final method.</span></div>
+  </div>
+  <div class="card tight note ok"><span class="d"><b>Final method (EPI+):</b> EPI with our fixes F6–F7 plus the U3 safety shield. Every "EPI" bar in this deck already includes the fixes, so the comparisons isolate the shield.</span></div>
+  <aside class="notes">Lead with this slide. Be precise: the paper's method as published did not learn in our setup; our fixes made it learn; our shield then cut collisions where it was still unsafe. U1 and U2 are honest negative results.</aside>
+</section>
+
 <section id="upgrades">
   <div class="head"><span class="eyebrow">15 · Our method</span><h2 class="title">EPI+: four upgrades, one per weakness the paper admits</h2></div>
   <div class="grid4">
@@ -44,7 +59,7 @@
     <label><input type="checkbox" id="sb-shield" checked> EPI+ shield</label><label><input type="checkbox" id="sb-auto"> auto-spawn</label>
   </div>
   <div class="sandbox">
-    <div class="side epi"><header><h3>EPI (base paper)</h3><span class="xs">sees only the original obstacles</span></header>
+    <div class="side epi"><header><h3>EPI (paper's method)</h3><span class="xs">sees only the original towers, no shield</span></header>
       <div class="canvas-box"><canvas id="sb-left" aria-label="EPI policy arena"></canvas><div class="hud" id="sb-left-hud"></div></div><div class="stats" id="sb-left-stats"></div></div>
     <div class="side plus"><header><h3>EPI+ (ours)</h3><span class="xs">nearest obstacles + CBF shield</span></header>
       <div class="canvas-box"><canvas id="sb-right" aria-label="EPI+ policy arena"></canvas><div class="hud" id="sb-right-hud"></div></div><div class="stats" id="sb-right-stats"></div></div>
@@ -54,7 +69,7 @@
 </section>
 
 <section id="conclusion">
-  <div class="head"><span class="eyebrow">19 · Conclusion</span><h2 class="title">Reproduced, audited, and made safer where it mattered</h2></div>
+  <div class="head"><span class="eyebrow">19 · Conclusion</span><h2 class="title">Our final method: EPI + our fixes + the shield</h2></div>
   <div id="final-table"></div>
   <div class="grid3">
     <div class="card tight"><span class="tag">Reproduced</span><span class="d">A clean PyTorch EPI, five tasks, an exact-answer oscillator and the paper's baselines, with 3 seeds on Kaggle.</span></div>
@@ -68,6 +83,7 @@
   <div class="head"><span class="eyebrow">FAQ · EPI+</span><h2 class="title">Questions we expect</h2></div>
   <div class="faq">
     <details><summary>Is the shield a safety guarantee?</summary><p>It enforces a second-order CBF condition at every step for known robot dynamics and known obstacle shapes. With discrete decisions and the actuator limit |u| ≤ 1 it is not a formal proof for every Δt, which is why collisions do not reach exactly zero. We report the measured rate.</p></details>
+    <details><summary>Is the paper's method better than yours?</summary><p>No. As published, it did not learn in our setup (90% collisions on Formation after 1,000 episodes). Every "EPI" result in this deck already includes our fixes F6 and F7. Our final method adds the shield, which lowers collisions on Target and Corridor without changing the distance to goal. Only the full four-upgrade package is worse, because of U1 and U2, and we say so.</p></details>
     <details><summary>If U1 and U2 did not help, why present them?</summary><p>Because they were designed and tested properly, and a measured negative result is still a result. It tells the next team where the paper's weaknesses are hard to fix, and it keeps our positive claim about the shield credible.</p></details>
     <details><summary>Why does EPI+ end farther from the goal than EPI?</summary><p>The per-upgrade runs point to U2: on its own it made the final distance several times worse. EPI+ also trains on harder episodes with random obstacles and wider Δt, which slows learning within the same budget.</p></details>
     <details><summary>What would you do with more time?</summary><p>Tune U1's κ and U2's Δt range, run 5+ seeds, and move to MuJoCo robots. The shield could also be made learning-aware, so the policy learns to need fewer corrections.</p></details>

@@ -29,12 +29,12 @@ FONTS = ("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700"
 
 # page id -> (file, title, libraries, policies to load)
 PAGES = {
-    "home": ("index.html", "EPI+ Safe Multi-Agent RL", [], ["epiplus_formation"]),
+    "home": ("index.html", "EPI+ Safe Multi-Agent RL", [THREE], ["epiplus_formation"]),
     "m1": ("m1.html", "EPI+ · Problem and theory", [THREE], []),
     "m2": ("m2.html", "EPI+ · Algorithm and audit", [], []),
-    "m3": ("m3.html", "EPI+ · Environments", [CHART], ["epi_formation", "epi_target", "epi_corridor"]),
+    "m3": ("m3.html", "EPI+ · Environments", [CHART, THREE], ["epi_formation", "epi_target", "epi_corridor"]),
     "m4": ("m4.html", "EPI+ · Tests and reproduction", [CHART], []),
-    "m5": ("m5.html", "EPI+ · EPI+ and live demo", [CHART], ["epi_formation", "epi_target", "epi_corridor",
+    "m5": ("m5.html", "EPI+ · EPI+ and live demo", [CHART, THREE], ["epi_formation", "epi_target", "epi_corridor",
                                                               "epiplus_formation", "epiplus_target", "epiplus_corridor"]),
 }
 
@@ -59,7 +59,7 @@ def main():
     from epiplus.envs.oscillator import LQRGroundTruth
     assets = OUT / "assets"
     assets.mkdir(parents=True, exist_ok=True)
-    for f in ("theme.css", "deck.js", "widgets.js"):
+    for f in ("theme.css", "deck.js", "drones3d.js", "widgets.js"):
         shutil.copy(DECK / f, assets / f)
     shutil.copy(ROOT / "presentation" / "src" / "sim.js", assets / "sim.js")
     summ = ROOT / "results" / "summary.json"
@@ -84,7 +84,10 @@ def main():
         scripts = "".join(f'<script src="{u}"></script>\n' for u in libs)
         scripts += '<script src="assets/sim.js"></script>\n<script src="assets/data.js"></script>\n'
         scripts += "".join(f'<script src="assets/pol_{k}.js"></script>\n' for k in need if k in pols)
-        scripts += '<script src="assets/deck.js"></script>\n<script src="assets/widgets.js"></script>\n'
+        scripts += '<script src="assets/deck.js"></script>\n'
+        if THREE in libs:
+            scripts += '<script src="assets/drones3d.js"></script>\n'
+        scripts += '<script src="assets/widgets.js"></script>\n'
         main_html = f'<div id="stage" data-page="{pid}">\n{body}\n</div>\n{scripts}'
         (OUT / fname).write_text(f'<!doctype html>\n<html lang="en">\n<head>\n{head}</head>\n<body>\n{main_html}</body>\n</html>\n')
         if pid == "home":

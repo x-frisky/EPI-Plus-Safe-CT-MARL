@@ -54,6 +54,9 @@
     const g = env.goals(); return env.pos.map((p, i) => { const d = [g[i][0] - p[0] - 0.5 * env.vel[i][0], g[i][1] - p[1] - 0.5 * env.vel[i][1]];
       const n = Math.hypot(...d) || 1; return [d[0] / n, d[1] / n].map(v => SIM.clip(v * 1.2, -1, 1)); });
   }
+  // real-time loop for the 3D views: f(dtSeconds) every animation frame
+  const rafLoop = f => { let last = performance.now(); const t = now => { const d = Math.min(0.1, (now - last) / 1000); last = now; try { f(d); } catch (e) { console.error(e); } requestAnimationFrame(t); }; requestAnimationFrame(t); };
+  const use3D = typeof Drones3D !== "undefined" && Drones3D.available();
   // animation loop; starts on the next tick so the widget's state is set up first
   const loop = f => { const t = () => { try { f(); } catch (e) { console.error(e); } setTimeout(() => requestAnimationFrame(t), 50); }; setTimeout(t, 0); };
 
@@ -69,18 +72,19 @@
   const chart = (id, cfg) => { if (typeof Chart === "undefined") return null; if (charts[id]) charts[id].destroy(); charts[id] = new Chart($(`#${id}`), cfg); return charts[id]; };
   const METHOD = { epi: ["EPI (reproduced)", "--epi"], noepi: ["EPI w/o epigraph", "--muted"], mappolag: ["MAPPO-Lagrangian", "--m2"] };
 
-  /* ---------- hero: trained policy flying Formation */
+  /* ---------- hero: trained policy flying Formation (3D drones) */
   if ($("#hero-canvas")) {
-    const c = $("#hero-canvas"), sc = "formation", pol = polKey("epiplus", sc) || polKey("epi", sc);
-    $("#hero-hud").textContent = pol ? `Live · trained ${pol.tag === "epiplus" ? "EPI+" : "EPI"} policy on Formation` : "Formation";
-    let env, trails, steps = 0, hit = [];
-    const reset = s => { env = new SIM.Env(sc, { obsMode: pol ? pol.obs_mode : "official", seed: s }); trails = env.pos.map(p => [p.slice()]); };
+    const c = $("#hero-canvas"), sc = "formation", pol = polKey("epiplus", sc) || polKey("epi", sc), plus = pol && pol.tag === "epiplus";
+    $("#hero-hud").textContent = pol ? `Live · trained ${plus ? "EPI+" : "EPI"} policy flying Formation · drag to orbit` : "Formation";
+    const view = use3D ? Drones3D.View(c, { color: plus ? "--plus" : "--epi", autoOrbit: true, radius: 2.15, phi: 0.82 }) : null;
+    let env, trails, hit = [], acc = 0; const DT = 0.1;
+    const reset = sd => { env = new SIM.Env(sc, { obsMode: pol ? pol.obs_mode : "official", seed: sd }); trails = env.pos.map(p => [p.slice()]); view && view.sync(env, { trails, snap: true, rebuild: true }); };
     reset(3);
-    loop(() => { if (!DECK.isCur(c)) return; const dt = 0.1; let a = pol ? SIM.policyAct(pol, env.observations(), dt) : goalSeek(env);
-      if (pol && pol.tag === "epiplus") a = SIM.shield(env, a).actions;
-      hit = env.step(a, dt).collided; env.pos.forEach((p, i) => { trails[i].push(p.slice()); if (trails[i].length > 60) trails[i].shift(); });
-      if (++steps > 80) { steps = 0; reset(3 + Math.floor(Math.random() * 1e6)); }
-      drawScene(c, env, { color: css(pol && pol.tag === "epiplus" ? "--plus" : "--epi"), trails, hit }); });
+    rafLoop(rdt => { if (!DECK.isCur(c)) return; acc += rdt;
+      while (acc >= DT) { acc -= DT; let a = pol ? SIM.policyAct(pol, env.observations(), DT) : goalSeek(env); if (plus) a = SIM.shield(env, a).actions;
+        hit = env.step(a, DT).collided; env.pos.forEach((p, i) => { trails[i].push(p.slice()); if (trails[i].length > 70) trails[i].shift(); });
+        if (env.t > 7) reset(3 + Math.floor(Math.random() * 1e6)); }
+      if (view) { view.sync(env, { trails, hit }); view.render(); } else drawScene(c, env, { color: css(plus ? "--plus" : "--epi"), trails, hit }); });
   }
 
   if ($("#nruns") && RESULTS.n_runs) $("#nruns").textContent = `${RESULTS.n_runs} training runs on Kaggle`;
@@ -191,28 +195,32 @@
     pick("critic");
   }
 
-  /* ---------- interactive environment explorer (m3): trained EPI policy, drop obstacles */
+  /* ---------- interactive environment explorer (m3): trained EPI policy as 3D drones */
   if ($("#arena")) {
     const c = $("#arena"), sel = $("#arena-scen"), dtS = $("#arena-dt"), info = $("#arena-info");
-    let env, trails, hit = [], steps = 0, playing = true, hits = 0;
-    const desc = { formation: "3 agents, 2 obstacles · keep a triangle formation", target: "2 agents, 1 obstacle · reach your own goal",
-      corridor: "3 agents, 2 walls · pass through a gap", line: "3 agents, 2 obstacles · line up", coop_nav: "3 agents · cover 3 landmarks" };
+    let env, trails, hit = [], playing = true, hits = 0, acc = 0;
+    const desc = { formation: "3 drones, 2 towers · reach a triangle formation", target: "2 drones, 1 tower · each reaches its own pad",
+      corridor: "3 drones, 2 wide towers · fly through the gap", line: "3 drones, 2 towers · line up at the far side", coop_nav: "3 drones · cover 3 landing pads" };
     const pol = () => polKey("epi", sel.value);
+    const drop = w => { if (env.pos.some(p => Math.hypot(p[0] - w[0], p[1] - w[1]) < 0.11)) return; env.addObstacle(w, 0.07); };
+    const view = use3D ? Drones3D.View(c, { color: "--epi", onDrop: drop, radius: 2.3, phi: 0.86 }) : null;
+    if (!view) c.addEventListener("click", e => drop(toWorld(c, e)));
     function reset() { const p = pol(); env = new SIM.Env(sel.value, { obsMode: p ? p.obs_mode : "official", seed: 7 + Math.floor(Math.random() * 1e5) });
-      trails = env.pos.map(q => [q.slice()]); steps = 0; hits = 0; render(); }
-    function render() { const p = pol();
-      drawScene(c, env, { color: css("--epi"), trails, hit });
-      $("#arena-hud").textContent = p ? `Trained EPI policy (${p.run}) · click to drop an obstacle` : "No trained policy for this scenario: goal-seeking stand-in · click to drop an obstacle";
-      info.innerHTML = `<b>${sel.options[sel.selectedIndex].text}</b><br><span class="small">${desc[sel.value]}</span><br><span class="xs">t = ${env.t.toFixed(1)} s · collision steps ${hits} · dropped obstacles ${env.obstacles.length - env.sc.obs.length}</span>`; }
-    loop(() => { if (!playing || !DECK.isCur(c)) return; const dt = +dtS.value, p = pol();
-      const a = p ? SIM.policyAct(p, env.observations(), dt) : goalSeek(env); const r = env.step(a, dt); hit = r.collided; hits += hit.filter(Boolean).length;
-      env.pos.forEach((q, i) => { trails[i].push(q.slice()); if (trails[i].length > 80) trails[i].shift(); });
-      if (env.t > 6) reset(); render(); });
-    c.addEventListener("click", e => { const w = toWorld(c, e); if (env.pos.some((p, i) => Math.hypot(p[0] - w[0], p[1] - w[1]) < 0.11)) return; env.addObstacle(w, 0.07); render(); });
+      trails = env.pos.map(q => [q.slice()]); hits = 0; acc = 0; view && view.sync(env, { trails, snap: true, rebuild: true }); }
+    function info_() { const p = pol();
+      $("#arena-hud").textContent = p ? `Trained EPI policy (${p.run}) · drag to orbit · click the ground to drop a tower` : "Goal-seeking stand-in · click the ground to drop a tower";
+      info.innerHTML = `<b>${sel.options[sel.selectedIndex].text}</b><br><span class="small">${desc[sel.value]}</span><br><span class="xs">t = ${env.t.toFixed(1)} s · collision steps ${hits} · towers dropped ${env.obstacles.length - env.sc.obs.length}</span>`; }
+    rafLoop(rdt => { if (!DECK.isCur(c)) return; const dt = +dtS.value, p = pol();
+      if (playing) { acc += rdt; while (acc >= dt) { acc -= dt;
+        const r = env.step(p ? SIM.policyAct(p, env.observations(), dt) : goalSeek(env), dt); hit = r.collided; hits += hit.filter(Boolean).length;
+        env.pos.forEach((q, i) => { trails[i].push(q.slice()); if (trails[i].length > 90) trails[i].shift(); });
+        if (env.t > 7) reset(); } }
+      if (view) { view.sync(env, { trails, hit }); view.render(); } else drawScene(c, env, { color: css("--epi"), trails, hit });
+      info_(); });
     sel.onchange = reset; $("#arena-reset").onclick = reset;
     $("#arena-play").onclick = () => { playing = !playing; $("#arena-play").textContent = playing ? "Pause" : "Play"; };
     dtS.oninput = () => $("#arena-dt-out").textContent = (+dtS.value).toFixed(2); $("#arena-dt-out").textContent = (+dtS.value).toFixed(2);
-    reset(); onShow("envs", render);
+    reset();
   }
   if ($("#dt-hist")) {
     const r = SIM.rng(11);
@@ -354,6 +362,15 @@ function project(u0, cons, passes = 5) {
     view.onchange = draw; met.onchange = draw; onShow("stress", draw);
   }
 
+  /* ---------- contribution slide: shield numbers from the results */
+  if ($("#imp-shield")) {
+    const v = (sc, st) => grp("epistress", sc)?.stress?.[st]?.violation_rate?.mean;
+    if (v("target", "standard") != null) {
+      $("#imp-shield").textContent = `${pct(v("target", "standard"))} → ${pct(v("target", "shield"))}`;
+      $("#imp-shield-d").innerHTML = `Collisions on <b>Target</b>, where EPI is least safe. Corridor: <b>${pct(v("corridor", "standard"))} → ${pct(v("corridor", "shield"))}</b>. With a tower dropped mid-episode: Target <b>${pct(v("target", "spawn"))} → ${pct(v("target", "spawn_shield"))}</b>, Corridor <b>${pct(v("corridor", "spawn"))} → ${pct(v("corridor", "spawn_shield"))}</b>. Distance to goal unchanged.`;
+    } else $("#imp-shield-d").innerHTML = pendingHTML("The shield results");
+  }
+
   /* ---------- per-upgrade ablation table */
   if ($("#ablation")) {
     const ks = [["up_epi", "EPI (all switches off)"], ["up_u1", "+ U1 ensemble"], ["up_u2", "+ U2 discrete residual"], ["up_u4", "+ U4 dynamic scenes"], ["up_plus", "EPI+ (all four)"]];
@@ -375,54 +392,59 @@ function project(u0, cons, passes = 5) {
     if (!rows.length) $("#final-table").innerHTML = pendingHTML("The headline numbers");
     else {
       const v = (m, sc, st, k = "violation_rate") => grp(m, sc)?.stress?.[st]?.[k]?.mean;
-      $("#final-table").innerHTML = `<table class="tbl"><tr><th>Scenario</th><th class="num">EPI</th><th class="num">EPI + shield</th><th class="num">EPI+ (with shield)</th><th class="num">EPI, obstacle spawned</th><th class="num">EPI+, obstacle spawned</th><th class="num">Distance EPI / EPI+</th></tr>
+      $("#final-table").innerHTML = `<table class="tbl"><tr><th>Scenario</th><th class="num">EPI</th><th class="num">EPI + shield (final)</th><th class="num">all 4 upgrades</th><th class="num">EPI, tower dropped</th><th class="num">EPI + shield, tower dropped</th><th class="num">Distance EPI / + shield</th></tr>
         ${rows.map(sc => { const cells = [v("epistress", sc, "standard"), v("epistress", sc, "shield"), v("epiplus", sc, "shield")], lo = Math.min(...cells);
-          return `<tr><td>${sc}</td>${cells.map(x => `<td class="num ${x === lo ? "win" : ""}">${pct(x)}</td>`).join("")}<td class="num">${pct(v("epistress", sc, "spawn"))}</td><td class="num">${pct(v("epiplus", sc, "spawn_shield"))}</td>
-          <td class="num">${fmt(v("epistress", sc, "standard", "final_dist"), 3)} / ${fmt(v("epiplus", sc, "shield", "final_dist"), 3)}</td></tr>`; }).join("")}</table>
+          return `<tr><td>${sc}</td>${cells.map(x => `<td class="num ${x === lo ? "win" : ""}">${pct(x)}</td>`).join("")}<td class="num">${pct(v("epistress", sc, "spawn"))}</td><td class="num win">${pct(v("epistress", sc, "spawn_shield"))}</td>
+          <td class="num">${fmt(v("epistress", sc, "standard", "final_dist"), 3)} / ${fmt(v("epistress", sc, "shield", "final_dist"), 3)}</td></tr>`; }).join("")}</table>
         <p class="xs" style="margin-top:10px">Share of 100 held-out episodes with any collision, mean over 3 seeds. Lowest in each row in violet.</p>`;
     }
   }
 
-  /* ---------- sandbox */
+  /* ---------- sandbox: EPI vs EPI+ as 3D drones, same seed, same dropped towers */
   if ($("#sb-left")) {
     const L = $("#sb-left"), R = $("#sb-right"), sel = $("#sb-scen");
     const scs = SCS.filter(sc => polKey("epi", sc) && polKey("epiplus", sc));
     sel.innerHTML = (scs.length ? scs : ["formation"]).map(s => `<option>${s}</option>`).join("");
     const parts = Object.entries(parity).map(([k, e]) => `${k} ${isFinite(e) ? e.toExponential(0) : "n/a"}`);
     $("#sb-parity").textContent = parts.length ? `Same networks as PyTorch (max difference on exported test vectors): ${parts.join(" · ")}` : "Policy weights not embedded: both sides run a goal-seeking stand-in.";
-    let st, playing = true, seed = 5;
+    let st, playing = true, seed = 5, acc = 0;
+    const drop = c => { if (st.L.env.pos.some((p, i) => Math.hypot(p[0] - c[0], p[1] - c[1]) < 0.07 + st.L.env.radii[i] + 0.02)) return;
+      st.L.env.addObstacle(c, 0.07); st.R.env.addObstacle(c, 0.07); };
+    const vL = use3D ? Drones3D.View(L, { color: "--epi", onDrop: drop, radius: 2.45, phi: 0.88 }) : null;
+    const vR = use3D ? Drones3D.View(R, { color: "--plus", onDrop: drop, radius: 2.45, phi: 0.88 }) : null;
+    if (!use3D) for (const c of [L, R]) c.addEventListener("click", e => drop(toWorld(c, e)));
     function mk() { const sc = sel.value, pe = polKey("epi", sc), pp = polKey("epiplus", sc), noise = +$("#sb-noise").value;
       const side = (p, om) => ({ env: new SIM.Env(sc, { obsMode: p ? p.obs_mode : om, noise, seed }), trails: [], hits: 0, hitNow: [], dist: 0, n: 0, shield: [], fixes: 0 });
-      st = { sc, pe, pp, steps: 0, L: side(pe, "official"), R: side(pp, "knn") };
-      for (const s of [st.L, st.R]) s.trails = s.env.pos.map(p => [p.slice()]); }
-    function stepSide(s, pol, useShield) { const dt = +$("#sb-dt").value; let a = pol ? SIM.policyAct(pol, s.env.observations(), dt) : goalSeek(s.env);
+      st = { sc, pe, pp, steps: 0, L: side(pe, "official"), R: side(pp, "knn") }; acc = 0;
+      for (const s of [st.L, st.R]) s.trails = s.env.pos.map(p => [p.slice()]);
+      vL && vL.sync(st.L.env, { trails: st.L.trails, snap: true, rebuild: true }); vR && vR.sync(st.R.env, { trails: st.R.trails, snap: true, rebuild: true }); }
+    function stepSide(s, pol, useShield, dt) { let a = pol ? SIM.policyAct(pol, s.env.observations(), dt) : goalSeek(s.env);
       s.shield = s.env.pos.map(() => false);
       if (useShield) { const before = a.map(x => x.slice()), r = SIM.shield(s.env, a); a = r.actions; s.fixes += r.active;
         s.shield = a.map((x, i) => Math.abs(x[0] - before[i][0]) + Math.abs(x[1] - before[i][1]) > 1e-9); }
       const r = s.env.step(a, dt); s.hitNow = r.collided; s.hits += r.collided.filter(Boolean).length; s.dist += r.dist.reduce((x, y) => x + y, 0) / r.dist.length; s.n++;
-      s.env.pos.forEach((p, i) => { s.trails[i].push(p.slice()); if (s.trails[i].length > 80) s.trails[i].shift(); }); }
+      s.env.pos.forEach((p, i) => { s.trails[i].push(p.slice()); if (s.trails[i].length > 90) s.trails[i].shift(); }); }
     const statHTML = (s, lab, val) => `<div class="stat ${s.hits ? "alert" : "ok"}"><b>${s.hits}</b><span>collision steps</span></div>
       <div class="stat"><b>${fmt(s.n ? s.dist / s.n : 0, 2)}</b><span>mean distance</span></div><div class="stat"><b>${fmt(s.env.t, 1)}s</b><span>time</span></div>
       <div class="stat"><b>${val}</b><span>${lab}</span></div>`;
-    function render() {
-      drawScene(L, st.L.env, { color: css("--epi"), trails: st.L.trails, hit: st.L.hitNow });
-      drawScene(R, st.R.env, { color: css("--plus"), trails: st.R.trails, hit: st.R.hitNow, shielded: st.R.shield });
-      $("#sb-left-stats").innerHTML = statHTML(st.L, "dropped obstacles", st.L.env.obstacles.length - st.L.env.sc.obs.length);
-      $("#sb-right-stats").innerHTML = statHTML(st.R, "shield corrections", st.R.fixes);
-      $("#sb-left-hud").textContent = st.pe ? `trained EPI · ${st.pe.run}` : "stand-in"; $("#sb-right-hud").textContent = st.pp ? `trained EPI+ · ${st.pp.run}` : "stand-in + shield"; }
-    function drop(c) { if (st.L.env.pos.some((p, i) => Math.hypot(p[0] - c[0], p[1] - c[1]) < 0.07 + st.L.env.radii[i] + 0.02)) return;
-      st.L.env.addObstacle(c, 0.07); st.R.env.addObstacle(c, 0.07); render(); }
-    loop(() => { if (!playing || !DECK.isCur(L)) return;
-      if ($("#sb-auto").checked && st.steps === 15) { const r = SIM.rng(seed + 15), i = Math.floor(r.u() * st.L.env.n), p = st.L.env.pos[i], g = st.L.env.goals()[i]; drop([p[0] + 0.5 * (g[0] - p[0]), p[1] + 0.5 * (g[1] - p[1])]); }
-      stepSide(st.L, st.pe, false); stepSide(st.R, st.pp, $("#sb-shield").checked); st.steps++;
-      if (st.L.env.t > 6) { seed++; mk(); } render(); });
-    for (const c of [L, R]) c.addEventListener("click", e => drop(toWorld(c, e)));
+    let lastStats = 0;
+    rafLoop(rdt => { if (!DECK.isCur(L)) return; const dt = +$("#sb-dt").value;
+      if (playing) { acc += rdt; while (acc >= dt) { acc -= dt;
+        if ($("#sb-auto").checked && st.steps === 12) { const r = SIM.rng(seed + 15), i = Math.floor(r.u() * st.L.env.n), p = st.L.env.pos[i], g = st.L.env.goals()[i]; drop([p[0] + 0.5 * (g[0] - p[0]), p[1] + 0.5 * (g[1] - p[1])]); }
+        stepSide(st.L, st.pe, false, dt); stepSide(st.R, st.pp, $("#sb-shield").checked, dt); st.steps++;
+        if (st.L.env.t > 7) { seed++; mk(); } } }
+      if (use3D) { vL.sync(st.L.env, { trails: st.L.trails, hit: st.L.hitNow }); vR.sync(st.R.env, { trails: st.R.trails, hit: st.R.hitNow, shielded: st.R.shield }); vL.render(); vR.render(); }
+      else { drawScene(L, st.L.env, { color: css("--epi"), trails: st.L.trails, hit: st.L.hitNow }); drawScene(R, st.R.env, { color: css("--plus"), trails: st.R.trails, hit: st.R.hitNow, shielded: st.R.shield }); }
+      const now = performance.now(); if (now - lastStats > 150) { lastStats = now;
+        $("#sb-left-stats").innerHTML = statHTML(st.L, "towers dropped", st.L.env.obstacles.length - st.L.env.sc.obs.length);
+        $("#sb-right-stats").innerHTML = statHTML(st.R, "shield corrections", st.R.fixes);
+        $("#sb-left-hud").textContent = st.pe ? `trained EPI · ${st.pe.run}` : "stand-in"; $("#sb-right-hud").textContent = st.pp ? `trained EPI+ · ${st.pp.run}` : "stand-in + shield"; } });
     $("#sb-play").onclick = () => { playing = !playing; $("#sb-play").textContent = playing ? "Pause" : "Play"; };
-    $("#sb-reset").onclick = () => { mk(); render(); }; sel.onchange = () => { mk(); render(); };
-    $("#sb-noise").oninput = () => { $("#sb-noise-out").textContent = (+$("#sb-noise").value).toFixed(2); mk(); render(); };
+    $("#sb-reset").onclick = mk; sel.onchange = mk;
+    $("#sb-noise").oninput = () => { $("#sb-noise-out").textContent = (+$("#sb-noise").value).toFixed(2); mk(); };
     $("#sb-dt").oninput = () => { $("#sb-dt-out").textContent = (+$("#sb-dt").value).toFixed(2); };
     $("#sb-dt-out").textContent = "0.10"; $("#sb-noise-out").textContent = "0.00";
-    mk(); onShow("sandbox", render);
+    mk();
   }
 
   /* FAQ: only one answer open at a time */

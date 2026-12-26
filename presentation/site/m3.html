@@ -13,19 +13,19 @@
 <section id="envs">
   <div class="head"><span class="eyebrow">08 · Environment · live and interactive</span><h2 class="title">Drop an obstacle in front of a trained robot team</h2></div>
   <div class="row grow" style="min-height:0">
-    <div class="canvas-box" style="width:740px;flex:none"><canvas id="arena" aria-label="Live environment with a trained EPI policy" tabindex="0"></canvas><div class="hud" id="arena-hud"></div></div>
+    <div class="canvas-box" style="width:860px;flex:none"><canvas id="arena" aria-label="Live environment with a trained EPI policy" tabindex="0"></canvas><div class="hud" id="arena-hud"></div></div>
     <div class="col grow">
       <div class="controls"><label for="arena-scen">Scenario <select id="arena-scen">
         <option value="formation">Formation</option><option value="target">Target</option><option value="corridor">Corridor</option><option value="line">Line</option><option value="coop_nav">Cooperative navigation</option></select></label>
         <button class="btn primary" id="arena-play">Pause</button><button class="btn" id="arena-reset">New episode</button></div>
       <div class="controls"><label for="arena-dt">decision interval Δt <input type="range" id="arena-dt" min="0.02" max="0.25" step="0.01" value="0.1"><output id="arena-dt-out"></output></label></div>
       <div class="card tight" id="arena-info" aria-live="polite"></div>
-      <table class="tbl" style="font-size:22px">
+      <table class="tbl" style="font-size:21px">
         <tr><th>Part</th><th>Definition</th></tr>
-        <tr><td>Dynamics</td><td><span class="mono">ṗ = v, v̇ = 2u − 2.5v</span>, integrated for the given Δt</td></tr>
-        <tr><td>Action</td><td>2-D acceleration u ∈ [−1, 1]²</td></tr>
-                <tr><td>Cost · constraint</td><td>distance to goal · worst gap to any obstacle or robot ≤ 0</td></tr>
-        <tr><td>Episode</td><td>50 decisions over 5 s; metrics on 100 held-out episodes</td></tr>
+        <tr><td>Physics</td><td><span class="mono">ṗ = v, v̇ = 2u − 2.5v</span> for each Δt</td></tr>
+        <tr><td>Action</td><td>2-D acceleration in [−1, 1]²</td></tr>
+        <tr><td>Safety</td><td>no overlap with any tower or drone</td></tr>
+        <tr><td>Episode</td><td>50 decisions over 5 s</td></tr>
       </table>
     </div>
   </div>
@@ -78,12 +78,14 @@
 
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="assets/sim.js"></script>
 <script src="assets/data.js"></script>
 <script src="assets/pol_epi_formation.js"></script>
 <script src="assets/pol_epi_target.js"></script>
 <script src="assets/pol_epi_corridor.js"></script>
 <script src="assets/deck.js"></script>
+<script src="assets/drones3d.js"></script>
 <script src="assets/widgets.js"></script>
 </body>
 </html>
