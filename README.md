@@ -29,6 +29,21 @@ Findings about the paper and its official code: [`notes/FINDINGS.md`](notes/FIND
 
 The full plan is in [`notes/PROJECT_PLAN.md`](notes/PROJECT_PLAN.md).
 
+## How to run
+
+All commands run from the project folder after the setup below.
+
+| What | Command | Then |
+|---|---|---|
+| Presentation (offline) | open `presentation/site/index.html` in Chrome or Firefox | arrow keys move, **N** shows presenter notes |
+| **Live demo with our real Python code** | `.venv/bin/python scripts/live_server.py` | open http://127.0.0.1:8000/live.html (the whole deck is served there too) |
+| Automated demo with subtitles | open `presentation/site/tour.html` ("Auto demo" in the deck) | press Play; "Voice: on" reads the subtitles aloud |
+| All tests | `.venv/bin/pytest -q` | 63 tests, about 5 minutes |
+| Final results tables | `.venv/bin/python scripts/aggregate_results.py && .venv/bin/python scripts/make_results_md.py` | writes `results/summary.json` and `notes/RESULTS.md` |
+| Rebuild the presentation | `.venv/bin/python scripts/build_deck.py` | writes `presentation/site/` |
+| Train one run (slow on a laptop) | `.venv/bin/python scripts/train.py --algo epi --scenario formation --episodes 3000` | about 10 minutes; the real runs used 30k episodes on Kaggle |
+| Train on Kaggle | see `notes/TEAM_GUIDE.md` | needs `.venv/bin/kaggle auth login` |
+
 ## Setup (CPU only)
 
 ```bash

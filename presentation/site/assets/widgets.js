@@ -413,9 +413,10 @@ function project(u0, cons, passes = 5) {
     const vL = use3D ? Drones3D.View(L, { color: "--epi", onDrop: drop, radius: 2.45, phi: 0.88 }) : null;
     const vR = use3D ? Drones3D.View(R, { color: "--plus", onDrop: drop, radius: 2.45, phi: 0.88 }) : null;
     if (!use3D) for (const c of [L, R]) c.addEventListener("click", e => drop(toWorld(c, e)));
-    function mk() { const sc = sel.value, pe = polKey("epi", sc), pp = polKey("epiplus", sc), noise = +$("#sb-noise").value;
+    function mk() { const sc = sel.value, pe = polKey("epi", sc), pp = $("#sb-rightpol").value === "plus" ? polKey("epiplus", sc) : pe, noise = +$("#sb-noise").value;
       const side = (p, om) => ({ env: new SIM.Env(sc, { obsMode: p ? p.obs_mode : om, noise, seed }), trails: [], hits: 0, hitNow: [], dist: 0, n: 0, shield: [], fixes: 0 });
-      st = { sc, pe, pp, steps: 0, L: side(pe, "official"), R: side(pp, "knn") }; acc = 0;
+      st = { sc, pe, pp, steps: 0, L: side(pe, "official"), R: side(pp, pp === pe ? "official" : "knn") }; acc = 0;
+      $("#sb-right-title").textContent = pp === pe ? "EPI + our shield (final)" : "All four upgrades (EPI+)";
       for (const s of [st.L, st.R]) s.trails = s.env.pos.map(p => [p.slice()]);
       vL && vL.sync(st.L.env, { trails: st.L.trails, snap: true, rebuild: true }); vR && vR.sync(st.R.env, { trails: st.R.trails, snap: true, rebuild: true }); }
     function stepSide(s, pol, useShield, dt) { let a = pol ? SIM.policyAct(pol, s.env.observations(), dt) : goalSeek(s.env);
@@ -438,13 +439,135 @@ function project(u0, cons, passes = 5) {
       const now = performance.now(); if (now - lastStats > 150) { lastStats = now;
         $("#sb-left-stats").innerHTML = statHTML(st.L, "towers dropped", st.L.env.obstacles.length - st.L.env.sc.obs.length);
         $("#sb-right-stats").innerHTML = statHTML(st.R, "shield corrections", st.R.fixes);
-        $("#sb-left-hud").textContent = st.pe ? `trained EPI · ${st.pe.run}` : "stand-in"; $("#sb-right-hud").textContent = st.pp ? `trained EPI+ · ${st.pp.run}` : "stand-in + shield"; } });
+        $("#sb-left-hud").textContent = st.pe ? `trained EPI · ${st.pe.run}` : "stand-in"; $("#sb-right-hud").textContent = st.pp ? `trained policy · ${st.pp.run}` : "stand-in + shield"; } });
     $("#sb-play").onclick = () => { playing = !playing; $("#sb-play").textContent = playing ? "Pause" : "Play"; };
-    $("#sb-reset").onclick = mk; sel.onchange = mk;
+    $("#sb-reset").onclick = mk; sel.onchange = mk; $("#sb-rightpol").onchange = mk;
     $("#sb-noise").oninput = () => { $("#sb-noise-out").textContent = (+$("#sb-noise").value).toFixed(2); mk(); };
     $("#sb-dt").oninput = () => { $("#sb-dt-out").textContent = (+$("#sb-dt").value).toFixed(2); };
     $("#sb-dt-out").textContent = "0.10"; $("#sb-noise-out").textContent = "0.00";
     mk();
+  }
+
+  /* ---------- automated demo: scripted scenes with subtitles (and optional voice) */
+  if ($("#tour")) {
+    const sec = $("#tour"), views = $("#tour-views"), sub = $("#tour-sub");
+    const polE = polKey("epi", "formation"), polP = polKey("paper", "formation");
+    const sv = (sc, st) => grp("epistress", sc)?.stress?.[st]?.violation_rate?.mean;
+    const vL = use3D ? Drones3D.View($("#tour-left"), { color: "--epi", radius: 2.35, phi: 0.86 }) : null;
+    const vR = use3D ? Drones3D.View($("#tour-right"), { color: "--plus", radius: 2.35, phi: 0.86 }) : null;
+    const side = (pol, shield, color, label) => { const env = new SIM.Env("formation", { obsMode: pol ? pol.obs_mode : "official", seed: 3 });
+      return { env, pol, shield, color, label, trails: env.pos.map(p => [p.slice()]), hit: [], hits: 0, fixes: 0, shielded: [] }; };
+    const dropMid = () => { const e = S.L.env, p = e.pos[0], g = e.goals()[0], c = [p[0] + 0.8 * (g[0] - p[0]), p[1] + 0.8 * (g[1] - p[1])];
+      for (const s of [S.L, S.R]) if (s) s.env.addObstacle(c, 0.07); };
+    const cards = (items) => `<div class="grid3">${items.map(([tag, big, d], i) => `<div class="card rise" style="--i:${i}"><span class="tag">${tag}</span><span class="big grad" style="font-size:72px">${big}</span><span class="d">${d}</span></div>`).join("")}</div>`;
+    const SCENES = [
+      { ch: "The task", title: "Three drones, two towers, one formation", single: true, dur: 11,
+        setup: () => ({ L: side(polE, false, "--epi", "Trained policy (EPI with our fixes)") }),
+        subs: [[0, "Three drones must reach a triangle formation without hitting the towers or each other."],
+               [5.5, "Each drone is a neural network. It sees only its own sensors and decides on its own."]] },
+      { ch: "Continuous time", title: "Decisions at irregular moments", single: true, dur: 10, jitter: true,
+        setup: () => ({ L: side(polE, false, "--epi", "Same policy, random decision intervals Δt") }),
+        subs: [[0, "Real robots do not act on a fixed clock. Here every decision comes after a random interval Δt."],
+               [5, "The method works in continuous time: Δt is an input to every network, so one policy handles any rhythm."]] },
+      { ch: "Our fixes", title: "The paper's method vs our fixed version", dur: 13,
+        setup: () => ({ L: side(polP, false, "--bad", "Paper's method, as published"), R: side(polE, false, "--epi", "With our fixes F6 + F7") }),
+        subs: [[0, "Left: the paper's method exactly as published, trained the same way. It did not learn: 90% of test episodes had a collision."],
+               [6.5, "Right: the same method with our two fixes — critics that see the full state, and a time-left input. It flies cleanly to formation."]] },
+      { ch: "Our shield", title: "A tower appears mid-flight", dur: 10, events: [[0.15, dropMid]],
+        setup: () => ({ L: side(polE, false, "--epi", "EPI, no shield"), R: side(polE, true, "--plus", "EPI + our safety shield") }),
+        subs: [[0, "Now we drop a new tower into a drone's path in the middle of the episode."],
+               [2.5, "Left: the policy was trained on fixed layouts, so the new tower is invisible to it. It flies straight into it."],
+               [6, "Right: our shield checks every action against a second-order safety barrier and steers around the tower."]] },
+      { ch: "Results", title: "Measured on 100 held-out episodes per seed", dur: 12, keep: true,
+        overlay: () => cards([["Target scenario", `${pct(sv("target", "standard"))} → ${pct(sv("target", "shield"))}`, "episodes with a collision, without and with our shield"],
+                              ["Corridor scenario", `${pct(sv("corridor", "standard"))} → ${pct(sv("corridor", "shield"))}`, "episodes with a collision, without and with our shield"],
+                              ["Tower dropped, Target", `${pct(sv("target", "spawn"))} → ${pct(sv("target", "spawn_shield"))}`, "and the distance to the goal does not change"]]),
+        subs: [[0, "On the scenarios where the policy is still unsafe, the shield cuts collisions by more than half."],
+               [6, "It costs nothing in task performance: the drones end just as close to their goals."]] },
+      { ch: "Honest results", title: "What did not work", dur: 9, keep: true,
+        overlay: () => cards([["U1 · ensemble model", "worse", "more collisions on its own"], ["U2 · discrete residual", "worse", "drones ended farther from the goal"],
+                              ["Our report", "negative", "kept out of the final method, shown in full"]]),
+        subs: [[0, "We also tried two learning upgrades, U1 and U2. Both made results worse, so we report them as negative results."]] },
+      { ch: "Summary", title: "Final method: EPI + our fixes + the shield", single: true, dur: 11,
+        setup: () => ({ L: side(polE, true, "--plus", "Final method: EPI + fixes + shield") }),
+        subs: [[0, "Our final method: the paper's EPI, our fixes F6 and F7, and the safety shield."],
+               [5.5, "Every number comes from 63 automated tests and about 50 training runs on Kaggle. Thank you."]] },
+    ];
+    let S = {}, si = 0, t = 0, acc = 0, playing = true, voice = false, lastSub = "", dtNow = 0.1, rng = SIM.rng(9);
+    $("#tour-steps").innerHTML = SCENES.map(s => `<div class="step" title="${s.ch}"><i></i></div>`).join("");
+    const say = txt => { if (!voice || !("speechSynthesis" in window)) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.rate = 1.02; speechSynthesis.speak(u); } catch (e) { /* no voice */ } };
+    function enter(k) {
+      si = k; t = 0; acc = 0; const sc = SCENES[si]; lastSub = "";
+      if (!sc.keep) { S = sc.setup(); }
+      views.classList.toggle("single", !!sc.single || !S.R);
+      $("#tour-chapter").textContent = `${si + 1} / ${SCENES.length} · ${sc.ch}`; $("#tour-title").textContent = sc.title;
+      const ov = $("#tour-overlay"); if (sc.overlay) { ov.innerHTML = sc.overlay(); ov.hidden = false; } else ov.hidden = true;
+      for (const [v, s] of [[vL, S.L], [vR, S.R]]) if (v && s) { v.setColor(s.color); v.sync(s.env, { trails: s.trails, snap: true, rebuild: true }); }
+      $$(".step i", $("#tour-steps")).forEach((b, j) => { b.style.width = j < si ? "100%" : "0"; });
+    }
+    function stepSide(s, dt) { if (!s) return; let a = s.pol ? SIM.policyAct(s.pol, s.env.observations(), dt) : goalSeek(s.env); s.shielded = s.env.pos.map(() => false);
+      if (s.shield) { const b = a.map(x => x.slice()), r = SIM.shield(s.env, a); a = r.actions; s.fixes += r.active; s.shielded = a.map((x, i) => Math.abs(x[0] - b[i][0]) + Math.abs(x[1] - b[i][1]) > 1e-9); }
+      const r = s.env.step(a, dt); s.hit = r.collided; s.hits += r.collided.filter(Boolean).length;
+      s.env.pos.forEach((p, i) => { s.trails[i].push(p.slice()); if (s.trails[i].length > 90) s.trails[i].shift(); }); }
+    const statTxt = s => s ? (s.hits ? `<span>${s.hits} collision steps</span>` : `<span>no collisions</span>`) + (s.shield ? ` · ${s.fixes} shield corrections` : "") : "";
+    rafLoop(rdt => { if (!DECK.isCur(sec)) return; const sc = SCENES[si];
+      if (playing) { t += rdt; acc += rdt;
+        while (acc >= dtNow) { acc -= dtNow; stepSide(S.L, dtNow); stepSide(S.R, dtNow);
+          if (S.L && S.L.env.t > 9.8) for (const s of [S.L, S.R]) if (s) { const e = new SIM.Env("formation", { obsMode: s.pol ? s.pol.obs_mode : "official", seed: 3 }); Object.assign(s, { env: e, trails: e.pos.map(p => [p.slice()]), hits: 0, fixes: 0 }); }
+          dtNow = sc.jitter ? Math.max(0.02, Math.min(0.25, 0.1 * -Math.log(1 - rng.u() * 0.999))) : 0.1; }
+        (sc.events || []).forEach(ev => { if (!ev.done && t >= ev[0]) { ev.done = true; ev[1](); } });
+        const cur = [...sc.subs].reverse().find(([s0]) => t >= s0); if (cur && cur[1] !== lastSub) { lastSub = cur[1]; sub.textContent = lastSub; say(lastSub); }
+        $$(".step i", $("#tour-steps"))[si].style.width = `${Math.min(100, t / sc.dur * 100)}%`;
+        if (t >= sc.dur) { (sc.events || []).forEach(ev => ev.done = false); if (si < SCENES.length - 1) enter(si + 1); else { playing = false; $("#tour-play").textContent = "Replay"; } } }
+      for (const [v, s, hud, st] of [[vL, S.L, "#tour-left-hud", "#tour-left-stat"], [vR, S.R, "#tour-right-hud", "#tour-right-stat"]]) {
+        if (!s) continue; $(hud).textContent = s.label + (sc.jitter ? ` · Δt = ${dtNow.toFixed(2)} s` : ""); const el = $(st); el.innerHTML = statTxt(s); el.className = `tour-stat ${s.hits ? "bad" : "ok"}`;
+        if (v) { v.sync(s.env, { trails: s.trails, hit: s.hit, shielded: s.shielded }); v.render(); } }
+    });
+    $("#tour-play").onclick = () => { if (!playing && si === SCENES.length - 1 && t >= SCENES[si].dur) { enter(0); playing = true; } else playing = !playing;
+      $("#tour-play").textContent = playing ? "Pause" : "Play"; if (!playing && "speechSynthesis" in window) speechSynthesis.cancel(); };
+    $("#tour-restart").onclick = () => { SCENES.forEach(s => (s.events || []).forEach(ev => ev.done = false)); enter(0); playing = true; $("#tour-play").textContent = "Pause"; };
+    $("#tour-voice").onclick = () => { voice = !voice; $("#tour-voice").textContent = `Voice: ${voice ? "on" : "off"}`; $("#tour-voice").setAttribute("aria-pressed", String(voice)); if (voice) say(lastSub); else if ("speechSynthesis" in window) speechSynthesis.cancel(); };
+    enter(0);
+  }
+
+  /* ---------- live page: state streamed from scripts/live_server.py (real PyTorch + shield) */
+  if ($("#live")) {
+    const sec = $("#live"); let last = null, ok = false, busy = false;
+    const post = body => fetch("/api/cmd", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => {});
+    const asEnv = (s, scen) => ({ name: scen, n: s.n, t: s.t, pos: s.pos, vel: s.vel, radii: s.radii, obstacles: s.obstacles, obsR: s.obsR,
+      spawned: s.obstacles.map((_, k) => k >= s.m0), sc: { nearest: false, obs: s.obstacles.slice(0, s.m0) }, goals: () => s.goals });
+    const drop = w => post({ action: "drop", x: w[0], y: w[1] });
+    const vL = use3D ? Drones3D.View($("#live-left"), { color: "--epi", onDrop: drop, radius: 2.45, phi: 0.88 }) : null;
+    const vR = use3D ? Drones3D.View($("#live-right"), { color: "--plus", onDrop: drop, radius: 2.45, phi: 0.88 }) : null;
+    let rightKind = "";
+    const stat = (s, lab, val) => `<div class="stat ${s.hits ? "alert" : "ok"}"><b>${s.hits}</b><span>collision steps</span></div>
+      <div class="stat"><b>${s.t.toFixed(1)}s</b><span>time</span></div><div class="stat"><b>${s.ms.toFixed(1)} ms</b><span>Python step</span></div>
+      <div class="stat"><b>${val}</b><span>${lab}</span></div>`;
+    async function poll() {
+      if (!busy && DECK.isCur(sec)) { busy = true;
+        try { const r = await fetch("/api/state", { cache: "no-store" }); if (!r.ok) throw 0; last = await r.json(); ok = true; }
+        catch (e) { ok = false; } busy = false; }
+      setTimeout(poll, 60);
+    }
+    poll();
+    rafLoop(() => { if (!DECK.isCur(sec)) return;
+      $("#live-status").innerHTML = ok ? `<span class="dot c"></span>connected · Python, torch ${last.torch} · Δt ${last.dt.toFixed(2)} s` : `<span class="dot"></span>server not running`;
+      $("#live-help").style.display = ok ? "none" : "";
+      if (!ok || !last) return;
+      const kind = `${last.right}|${last.scenario}`;
+      if (kind !== rightKind) { rightKind = kind; vR && vR.setColor(last.right === "paper" ? "--bad" : "--plus"); $("#live-scen").value = last.scenario; $("#live-rightpol").value = last.right; }
+      for (const [v, s, side] of [[vL, last.L, "left"], [vR, last.R, "right"]]) {
+        $(`#live-${side}-title`).textContent = s.label; $(`#live-${side}-run`).textContent = s.run ? `model: results/runs/${s.run}/model.pt` : "";
+        $(`#live-${side}-stats`).innerHTML = stat(s, s.shield ? "shield corrections" : "towers dropped", s.shield ? s.fixes : s.obstacles.length - s.m0);
+        if (v) { v.sync(asEnv(s, last.scenario), { trails: s.trails, hit: s.hit, shielded: s.shielded }); v.render(); } }
+      $("#live-log").textContent = last.log.slice(-5).join("\n");
+      $("#live-play").textContent = last.playing ? "Pause" : "Play";
+    });
+    $("#live-play").onclick = () => last && post({ action: "play", value: !last.playing });
+    $("#live-reset").onclick = () => post({ action: "reset" });
+    $("#live-scen").onchange = e => post({ action: "scenario", value: e.target.value });
+    $("#live-rightpol").onchange = e => post({ action: "right", value: e.target.value });
+    $("#live-dt").oninput = e => { $("#live-dt-out").textContent = (+e.target.value).toFixed(2); post({ action: "dt", value: +e.target.value }); };
   }
 
   /* FAQ: only one answer open at a time */

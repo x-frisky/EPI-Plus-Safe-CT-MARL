@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EPI+ · Automated demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="assets/theme.css">
+</head>
+<body>
+<div id="stage" data-page="tour">
+<section id="tour" style="padding:112px 72px 120px;gap:18px">
+  <div class="row" style="align-items:center;justify-content:space-between">
+    <div class="head" style="gap:4px"><span class="eyebrow" id="tour-chapter">Automated demo</span><h2 class="title" style="font-size:46px" id="tour-title">EPI+ in 90 seconds</h2></div>
+    <div class="controls"><button class="btn primary" id="tour-play">Pause</button><button class="btn" id="tour-restart">Restart</button>
+      <button class="btn" id="tour-voice" aria-pressed="false">Voice: off</button></div>
+  </div>
+  <div class="row" id="tour-steps" style="gap:8px"></div>
+  <div class="tour-views" id="tour-views">
+    <div class="canvas-box"><canvas id="tour-left" aria-label="Left drone view"></canvas><div class="hud" id="tour-left-hud"></div><div class="tour-stat" id="tour-left-stat"></div></div>
+    <div class="canvas-box"><canvas id="tour-right" aria-label="Right drone view"></canvas><div class="hud" id="tour-right-hud"></div><div class="tour-stat" id="tour-right-stat"></div></div>
+    <div class="tour-overlay" id="tour-overlay" hidden></div>
+  </div>
+  <div class="subtitle" id="tour-sub" aria-live="polite"></div>
+  <aside class="notes">Press Play and let it run, or use it as a backup if a live demo fails. Everything on screen is the real trained networks running in the browser; the numbers come from the Kaggle results.</aside>
+</section>
+
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="assets/sim.js"></script>
+<script src="assets/data.js"></script>
+<script src="assets/pol_epi_formation.js"></script>
+<script src="assets/pol_paper_formation.js"></script>
+<script src="assets/deck.js"></script>
+<script src="assets/drones3d.js"></script>
+<script src="assets/widgets.js"></script>
+</body>
+</html>

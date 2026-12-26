@@ -413,7 +413,12 @@ class EPIAgent:
 
     @classmethod
     def from_state_dict(cls, d: dict) -> "EPIAgent":
-        cfg = EPIConfig(**d["cfg"])
+        c = dict(d["cfg"])
+        # checkpoints saved before the F6/F7 fixes have no such keys: they used the paper's
+        # observation-input critics without the time-left input
+        c.setdefault("critic_input", "obs")
+        c.setdefault("time_input", False)
+        cfg = EPIConfig(**{k: v for k, v in c.items() if k in EPIConfig.__dataclass_fields__})
         ag = cls(d["n"], d["obs_dim"], d["act_dim"], cfg, state_dim=d.get("state_dim"))
         for key in ("actors", "v_ret", "v_cons", "cost", "con_cost"):
             for m, s in zip(getattr(ag, key), d[key]):

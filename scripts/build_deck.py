@@ -36,6 +36,8 @@ PAGES = {
     "m4": ("m4.html", "EPI+ · Tests and reproduction", [CHART], []),
     "m5": ("m5.html", "EPI+ · EPI+ and live demo", [CHART, THREE], ["epi_formation", "epi_target", "epi_corridor",
                                                               "epiplus_formation", "epiplus_target", "epiplus_corridor"]),
+    "tour": ("tour.html", "EPI+ · Automated demo", [THREE], ["epi_formation", "paper_formation"]),
+    "live": ("live.html", "EPI+ · Live server", [THREE], []),
 }
 
 

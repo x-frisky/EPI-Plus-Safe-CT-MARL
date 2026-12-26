@@ -68,12 +68,12 @@
     <label for="sb-scen">Scenario <select id="sb-scen"></select></label>
     <label for="sb-dt">Δt <input type="range" id="sb-dt" min="0.02" max="0.25" step="0.01" value="0.1"><output id="sb-dt-out"></output></label>
     <label for="sb-noise">noise σ <input type="range" id="sb-noise" min="0" max="1" step="0.05" value="0"><output id="sb-noise-out"></output></label>
-    <label><input type="checkbox" id="sb-shield" checked> EPI+ shield</label><label><input type="checkbox" id="sb-auto"> auto-spawn</label>
+    <label for="sb-rightpol">Right <select id="sb-rightpol"><option value="final">EPI + shield (final)</option><option value="plus">all four upgrades</option></select></label><label><input type="checkbox" id="sb-shield" checked> shield</label><label><input type="checkbox" id="sb-auto"> auto-spawn</label>
   </div>
   <div class="sandbox">
-    <div class="side epi"><header><h3>EPI (paper's method)</h3><span class="xs">sees only the original towers, no shield</span></header>
+    <div class="side epi"><header><h3>EPI with our fixes</h3><span class="xs">no shield</span></header>
       <div class="canvas-box"><canvas id="sb-left" aria-label="EPI policy arena"></canvas><div class="hud" id="sb-left-hud"></div></div><div class="stats" id="sb-left-stats"></div></div>
-    <div class="side plus"><header><h3>EPI+ (ours)</h3><span class="xs">nearest obstacles + CBF shield</span></header>
+    <div class="side plus"><header><h3 id="sb-right-title">EPI + our shield (final)</h3><span class="xs">same start, same towers</span></header>
       <div class="canvas-box"><canvas id="sb-right" aria-label="EPI+ policy arena"></canvas><div class="hud" id="sb-right-hud"></div></div><div class="stats" id="sb-right-stats"></div></div>
   </div>
   <p class="xs" id="sb-parity"></p>

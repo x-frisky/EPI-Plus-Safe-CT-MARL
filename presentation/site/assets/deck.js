@@ -7,9 +7,11 @@ const PAGES = [
   { id: "home", file: "index.html", label: "Home", topic: "Overview" },
   { id: "m1", file: "m1.html", label: "Problem", topic: "Problem & theory" },
   { id: "m2", file: "m2.html", label: "Algorithm", topic: "Algorithm & audit" },
-  { id: "m3", file: "m3.html", label: "Environments", topic: "Environments" },
+  { id: "m3", file: "m3.html", label: "Environment", topic: "Environments" },
   { id: "m4", file: "m4.html", label: "Tests", topic: "Tests & reproduction" },
-  { id: "m5", file: "m5.html", label: "EPI+ & Demo", topic: "EPI+ & live demo" },
+  { id: "m5", file: "m5.html", label: "EPI+", topic: "EPI+ & live demo" },
+  { id: "tour", file: "tour.html", label: "Auto demo", topic: "Automated demo" },
+  { id: "live", file: "live.html", label: "Live", topic: "Live Python demo" },
 ];
 const DECK = (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -18,7 +20,7 @@ const DECK = (() => {
   const stage = $("#stage"), page = stage.dataset.page, pi = PAGES.findIndex(p => p.id === page);
   const slides = $$("#stage > section"), hooks = {};
   let cur = 0, scale = 1;
-  const member = pi > 0 ? pi : 0;
+  const member = pi > 0 && pi <= TEAM.length ? pi : 0;
 
   // chrome
   const nav = document.createElement("div"); nav.className = "navbar";

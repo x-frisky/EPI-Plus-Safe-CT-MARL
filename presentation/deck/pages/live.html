@@ -1,0 +1,27 @@
+<section id="live" class="alt" style="gap:16px;padding-top:116px;padding-bottom:110px">
+  <div class="row" style="align-items:flex-end;justify-content:space-between">
+    <div class="head" style="gap:4px"><span class="eyebrow">Live server · our real Python code running now</span>
+      <h2 class="title" style="font-size:46px">Real PyTorch policies, streamed to 3D drones</h2></div>
+    <span class="pill" id="live-status"><span class="dot"></span>connecting…</span>
+  </div>
+  <div class="controls">
+    <button class="btn primary" id="live-play">Pause</button><button class="btn" id="live-reset">Restart</button>
+    <label for="live-scen">Scenario <select id="live-scen"><option>formation</option><option>target</option><option>corridor</option></select></label>
+    <label for="live-rightpol">Right side <select id="live-rightpol"><option value="shield">EPI + our shield (final method)</option><option value="paper">Paper's method as published (Formation)</option></select></label>
+    <label for="live-dt">Δt <input type="range" id="live-dt" min="0.02" max="0.25" step="0.01" value="0.1"><output id="live-dt-out">0.10</output></label>
+  </div>
+  <div class="sandbox" id="live-views">
+    <div class="side epi"><header><h3 id="live-left-title">Left</h3><span class="xs" id="live-left-run"></span></header>
+      <div class="canvas-box"><canvas id="live-left" aria-label="Left arena, streamed from Python"></canvas><div class="hud">click the ground to drop a tower · drag to orbit</div></div>
+      <div class="stats" id="live-left-stats"></div></div>
+    <div class="side plus"><header><h3 id="live-right-title">Right</h3><span class="xs" id="live-right-run"></span></header>
+      <div class="canvas-box"><canvas id="live-right" aria-label="Right arena, streamed from Python"></canvas><div class="hud">same start, same towers</div></div>
+      <div class="stats" id="live-right-stats"></div></div>
+  </div>
+  <div class="row" style="gap:20px">
+    <div class="card tight grow"><span class="tag">Python server log</span><pre class="mono" id="live-log" style="font-size:17px;line-height:1.4;max-height:110px;overflow:hidden;white-space:pre-wrap"></pre></div>
+    <div class="card tight" id="live-help" style="width:620px"><span class="tag">Start the server</span>
+      <span class="d">In the project folder run <span class="mono">.venv/bin/python scripts/live_server.py</span> and open <span class="mono">http://127.0.0.1:8000/live.html</span>.</span></div>
+  </div>
+  <aside class="notes">This page shows the actual Python code running: scripts/live_server.py loads the trained PyTorch models and steps our simulator and CBF shield in real time. Start it on a laptop before the presentation. Click the ground to drop a tower into both arenas.</aside>
+</section>

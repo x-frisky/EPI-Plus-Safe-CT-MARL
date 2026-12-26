@@ -49,7 +49,7 @@ html, body { margin: 0; height: 100%; background: var(--backdrop); overflow: hid
   display: grid; place-items: center; color: #fff; font: 700 20px var(--f-display); box-shadow: 0 6px 16px var(--shadow); }
 .navbar .brand { font: 600 28px var(--f-display); width: 250px; color: var(--ink); text-decoration: none; }
 .navbar .links { display: flex; gap: 4px; }
-.navbar .links a { padding: 10px 20px; border-radius: 26px; font-size: 23px; font-weight: 600; color: var(--mute); text-decoration: none; border: 1px solid transparent; }
+.navbar .links a { padding: 10px 17px; border-radius: 26px; font-size: 22px; white-space: nowrap; font-weight: 600; color: var(--mute); text-decoration: none; border: 1px solid transparent; }
 .navbar .links a:hover { color: var(--ink); }
 .navbar .links a.on { color: var(--violet); background: var(--solid); border-color: var(--violet-soft); box-shadow: 0 8px 22px var(--shadow); }
 .navbar .right { margin-left: auto; display: flex; gap: 10px; align-items: center; }
@@ -174,6 +174,20 @@ textarea.code { width: 100%; height: 520px; font: 18px/1.45 var(--f-mono); paddi
 .stat { background: var(--solid); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; display: flex; flex-direction: column; }
 .stat b { font: 700 32px var(--f-display); } .stat span { font-size: 18px; color: var(--mute); }
 .stat.alert b { color: var(--bad); } .stat.ok b { color: var(--safe); }
+
+/* automated demo */
+.tour-views { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.tour-views.single { grid-template-columns: 1fr 0fr; gap: 0; }
+.tour-views.single > .canvas-box:nth-child(2) { visibility: hidden; }
+.tour-stat { position: absolute; right: 16px; top: 14px; font: 600 20px var(--f-body); background: var(--card); padding: 4px 12px; border-radius: 10px; }
+.tour-stat.bad { color: var(--bad); } .tour-stat.ok { color: var(--safe); }
+.tour-overlay { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--paper) 72%, transparent); border-radius: 22px; }
+.tour-overlay[hidden] { display: none; }
+.tour-overlay .grid3 { width: 1500px; }
+.subtitle { min-height: 112px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 14px 40px;
+  background: rgba(20,23,51,.88); color: #fff; border-radius: 22px; font: 500 34px/1.35 var(--f-body); }
+.step { flex: 1; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.step i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #6D28D9, #0891B2); }
 
 /* FAQ accordion */
 .faq { display: flex; flex-direction: column; gap: 16px; }
