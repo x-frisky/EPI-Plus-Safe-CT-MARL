@@ -91,3 +91,10 @@ Things we discovered while re-implementing EPI (ICLR 2026). Each one is backed b
 - The default `--z_max` is 50 in `algo/main.py`, but the paper's Table 1 gives 0–10 for MPE. We follow the paper.
 - The official environment adds soft contact forces between agents and obstacles. The paper does not mention them. We leave them out, so that collisions count only as constraint violations.
 - Δt sampling: the official loop samples 50 irregular Δt values per episode from a Dirichlet distribution summing to T = 5 s, which is not stated in the paper. We support this as `sample_dts(mode="dirichlet")`.
+
+## Final outcome (December 2026)
+
+- **F6 + F7 are what make EPI work.** As published, EPI on Formation reached distance 0.92 with 90% collisions after 1,000 episodes (pilot, 1 seed). With global-state critics and replay-trained models (F6) and the time-left input (F7): 0.39 with 0% collisions at the same budget, and 0.08 after 30k episodes (3 seeds).
+- **U3 (shield) is the one upgrade that helps.** Collisions on Target 40% → 17%, Corridor 13% → 7%, with a tower dropped mid-episode Target 52% → 23% and Corridor 30% → 10%. Distance to goal unchanged. Formation was already at 2% (3% with the shield).
+- **U1 and U2 are negative results.** Alone on Formation (10k episodes), U1 raised collisions from 3% to 47%, and U2 raised the final distance from 0.12 to 0.31. The full four-upgrade package is worse than EPI on standard episodes.
+- **Fixed-Δt evaluations are deterministic.** Start positions are fixed and the policy is deterministic, so each fixed-Δt setting is one repeated episode per seed.

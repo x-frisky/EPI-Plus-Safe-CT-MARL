@@ -7,7 +7,25 @@ Course project (Reinforcement Learning). We re-implement and improve:
 >
 > The PDF is not stored in this repo. To keep a local copy, download it into `paper/` (that folder is git-ignored).
 
-Findings about the paper and its official code so far: [`notes/FINDINGS.md`](notes/FINDINGS.md).
+## Final results
+
+Final method: **EPI with our fixes F6–F7, plus the U3 safety shield.** All numbers come from Kaggle runs (100 held-out episodes per seed); full tables are in [`notes/RESULTS.md`](notes/RESULTS.md).
+
+| What | Result |
+|---|---|
+| Paper's method as published (Formation, 1,000 episodes, pilot) | distance 0.92, collisions in 90% of episodes: did not learn |
+| With our fixes F6 + F7 (same budget) | distance 0.39, 0% collisions |
+| With our fixes, full training (30k episodes, 3 seeds) | distance 0.08 on Formation; MAPPO-Lagrangian 1.40 |
+| + our shield U3, Target | collisions 40% → 17%, distance unchanged |
+| + our shield U3, Corridor | collisions 13% → 7%, distance unchanged |
+| + shield, tower dropped mid-episode | Target 52% → 23%, Corridor 30% → 10% |
+| U1 (ensemble), U2 (discrete residual) | made results worse: reported as negative results, not in the final method |
+
+The stress-test and per-upgrade tables use 2 seeds for some settings (the last Kaggle shards were skipped to finish on time).
+
+Presentation: open `presentation/site/index.html` (hub plus one page per member, live 3D drones). Team instructions: [`notes/TEAM_GUIDE.md`](notes/TEAM_GUIDE.md).
+
+Findings about the paper and its official code: [`notes/FINDINGS.md`](notes/FINDINGS.md).
 
 The full plan is in [`notes/PROJECT_PLAN.md`](notes/PROJECT_PLAN.md).
 
@@ -30,6 +48,6 @@ python3 -m venv .venv
 | `scripts/` | Training, evaluation, sweeps, benchmarks |
 | `configs/` | Per-scenario configs |
 | `results/` | Measured results (CSV, JSON, figures) |
-| `presentation/` | Interactive HTML presentation and live demo |
+| `presentation/` | Presentation: `deck/` sources, `site/` built pages (`scripts/build_deck.py`) |
 | `reference/epi_official/` | The authors' official code (MIT), kept unmodified as a reference |
 | `notes/` | Plan and notes |
