@@ -157,6 +157,8 @@ def enqueue(specs):
 
 def _state(user, s):
     st = sh("kernels", "status", f"{user}/{remote(s)}", check=False).lower()
+    if "not found" in st:
+        return "missing"   # folder written but the push was refused (session limit)
     for k in ("complete", "error", "cancel", "running", "queued"):
         if k in st:
             return k
