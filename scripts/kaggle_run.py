@@ -52,6 +52,11 @@ def slug(group: str, shard: str) -> str:
     return f"epi-plus-{group}-{k}of{n}"
 
 
+def remote(s: str) -> str:
+    """Kaggle turns '_' into '-' in notebook slugs."""
+    return s.replace("_", "-")
+
+
 def push(group: str, shard: str, timeout_h: float | None):
     user = username()
     s = slug(group, shard)
@@ -86,34 +91,45 @@ def status():
     if not jobs():
         print("No jobs pushed from this machine yet.")
     for s in jobs():
-        print(f"{s:28s} {sh('kernels', 'status', f'{user}/{s}', check=False)}")
+        print(f"{s:28s} {sh('kernels', 'status', f'{user}/{remote(s)}', check=False)}")
 
 
-def download(only: str | None):
+def download(only: str | None, any_state: bool = False) -> int:
+    """Fetch results of finished jobs. With any_state, also jobs that errored or timed out
+    (their finished runs are in the output folder's runs/). Returns the number of runs."""
     user = username()
+    total = 0
     for s in jobs():
         if only and s != only:
             continue
-        st = sh("kernels", "status", f"{user}/{s}", check=False)
-        if "complete" not in st.lower():
+        st = sh("kernels", "status", f"{user}/{remote(s)}", check=False)
+        if "complete" not in st.lower() and not any_state:
             print(f"{s}: not finished yet ({st})")
             continue
         out = JOBS / s / "output"
         if out.exists():
             shutil.rmtree(out)
         out.mkdir()
-        sh("kernels", "output", f"{user}/{s}", "-p", str(out))
+        sh("kernels", "output", f"{user}/{remote(s)}", "-p", str(out), check=False)
         zips = list(out.rglob("results_*.zip"))
-        if not zips:
-            print(f"{s}: finished but no results zip found; see {out}")
-            continue
-        with zipfile.ZipFile(zips[0]) as z:
-            members = [m for m in z.namelist() if m.startswith("runs/")]
-            z.extractall(ROOT / "results", members)
-            if "pytest.xml" in z.namelist():
-                (ROOT / "results" / f"pytest_{s}.xml").write_bytes(z.read("pytest.xml"))
-        runs = {m.split("/")[1] for m in members if m.count("/") >= 2}
-        print(f"{s}: unpacked {len(runs)} runs into results/runs/")
+        runs = set()
+        if zips:
+            with zipfile.ZipFile(zips[0]) as z:
+                members = [m for m in z.namelist() if m.startswith("runs/")]
+                z.extractall(ROOT / "results", members)
+                if "pytest.xml" in z.namelist():
+                    (ROOT / "results" / f"pytest_{s}.xml").write_bytes(z.read("pytest.xml"))
+            runs = {m.split("/")[1] for m in members if m.count("/") >= 2}
+        else:  # no zip (timeout): take the run folders written straight to the output
+            for d in out.rglob("runs/*"):
+                if d.is_dir() and (d / "eval.csv").exists():
+                    dst = ROOT / "results" / "runs" / d.name
+                    shutil.rmtree(dst, ignore_errors=True)
+                    shutil.copytree(d, dst)
+                    runs.add(d.name)
+        print(f"{s}: unpacked {len(runs)} runs into results/runs/", flush=True)
+        total += len(runs)
+    return total
 
 
 QUEUE = JOBS / "queue.json"
@@ -140,7 +156,7 @@ def enqueue(specs):
 
 
 def _state(user, s):
-    st = sh("kernels", "status", f"{user}/{s}", check=False).lower()
+    st = sh("kernels", "status", f"{user}/{remote(s)}", check=False).lower()
     for k in ("complete", "error", "cancel", "running", "queued"):
         if k in st:
             return k
@@ -163,6 +179,7 @@ def daemon(interval_min: float):
                     marker.write_text("ok")
             if v in ("error", "cancel") and not (JOBS / s / "reported").exists():
                 print(f"[daemon] {s} ended with status {v}", flush=True)
+                download(s, any_state=True)
                 (JOBS / s / "reported").write_text(v)
         q = _load_queue()
         while q and len(active) < MAX_SESSIONS:
