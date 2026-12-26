@@ -16,6 +16,7 @@ batch can be restarted safely.
 from __future__ import annotations
 
 import argparse
+import json
 import csv
 import itertools
 import os
@@ -101,7 +102,12 @@ def main():
     ap.add_argument("--list", action="store_true")
     args = ap.parse_args()
 
-    runs = groups()[args.group]
+    if args.group == "redo":
+        # Re-run named runs from any group (list in scripts/redo.json), e.g. after a timeout.
+        allruns = {r["name"]: r for g in groups().values() for r in g}
+        runs = [allruns[nm] for nm in json.loads((ROOT / "scripts" / "redo.json").read_text())]
+    else:
+        runs = groups()[args.group]
     k, n = map(int, args.shard.split("/"))
     mine = runs[k - 1::n]
     if args.list:
