@@ -29,6 +29,8 @@ Findings about the paper and its official code: [`notes/FINDINGS.md`](notes/FIND
 
 **Full project report** (every model, improvement, slide and graph explained): [`docs/PROJECT_REPORT.md`](docs/PROJECT_REPORT.md).
 
+**PDFs:** `.venv/bin/python scripts/export_pdf.py` (all slides, `export/EPI_plus_presentation.pdf`), then `scripts/report_charts.py` and `scripts/make_report_pdf.py` (detailed report, `export/EPI_plus_project_report.pdf`).
+
 **Sharing:** `.venv/bin/python scripts/export_share.py` writes `export/EPI_plus_presentation.zip` (open `index.html`, no install) and `export/EPI_plus_live_demo.zip` (presentation + live server + models; run `start_live_demo.sh` or `start_live_demo.bat`).
 
 The full plan is in [`notes/PROJECT_PLAN.md`](notes/PROJECT_PLAN.md).

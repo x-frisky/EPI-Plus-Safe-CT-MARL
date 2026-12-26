@@ -79,6 +79,8 @@ const DECK = (() => {
   setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); $("#timer").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }, 1000);
   addEventListener("resize", () => { fit(); clearTimeout(window.__rz); window.__rz = setTimeout(() => show(cur), 150); });
   fit();
+  // print mode (?print, used by scripts/export_pdf.py): FAQ answers open, nothing hidden behind a click
+  if (/[?&]print\b/.test(location.search)) { $$("details").forEach(d => { d.open = true; }); stage.classList.add("print"); }
   const start = () => { const h = (location.hash || "").slice(1);
     stage.classList.add("noanim");            // first slide appears at once, even while assets load
     show(h === "last" ? slides.length - 1 : (+h || 1) - 1);

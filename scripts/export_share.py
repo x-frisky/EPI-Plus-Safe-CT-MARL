@@ -89,6 +89,9 @@ def main():
     with zipfile.ZipFile(a, "w", zipfile.ZIP_DEFLATED) as z:
         add_tree(z, SITE, "EPI_plus_presentation")
         z.writestr("EPI_plus_presentation/README.txt", README_STATIC)
+        for pdf in ("EPI_plus_presentation.pdf", "EPI_plus_project_report.pdf"):   # if exported
+            if (OUT / pdf).exists():
+                z.write(OUT / pdf, f"EPI_plus_presentation/{pdf}")
     b = OUT / "EPI_plus_live_demo.zip"
     top = "EPI_plus_live_demo"
     with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
@@ -99,6 +102,8 @@ def main():
             for f in ("model.pt", "config.json"):
                 z.write(ROOT / "results" / "runs" / run / f, f"{top}/results/runs/{run}/{f}")
         z.write(ROOT / "docs" / "PROJECT_REPORT.md", f"{top}/PROJECT_REPORT.md")
+        if (OUT / "EPI_plus_project_report.pdf").exists():
+            z.write(OUT / "EPI_plus_project_report.pdf", f"{top}/EPI_plus_project_report.pdf")
         z.writestr(f"{top}/README.txt", README_LIVE)
         z.writestr(zipfile.ZipInfo(f"{top}/start_live_demo.sh"), START_SH)
         z.writestr(f"{top}/start_live_demo.bat", START_BAT.replace("\n", "\r\n"))
