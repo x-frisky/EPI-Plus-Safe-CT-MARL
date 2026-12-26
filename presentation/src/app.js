@@ -413,7 +413,7 @@ function project(u0, cons, passes = 5) {
         ds = [{ label: "EPI", data: s.flatMap(r => r.base), backgroundColor: css("--epi"), borderRadius: 3 },
               { label: "EPI+", data: s.flatMap(r => r.plus), backgroundColor: css("--plus"), borderRadius: 3 }];
         note = { spawn: "An obstacle appears on an agent's path between steps 10 and 25. The base policy's observation has no slot for it.",
-          dt: "The policy is run with a fixed decision interval for the same 5 s of physical time (paper Fig. 12 setting).",
+          dt: "The policy is run with a fixed decision interval for the same 5 s of physical time (paper Fig. 12 setting). Start positions are fixed and the policy is deterministic, so each bar is one repeated episode per seed: read it as 0, 1/3, 2/3 or 3/3 seeds violating.",
           noise: "Process noise added to the dynamics at test time (paper App. D.2 setting). U1 targets this.",
           shield: "The same trained policies, with and without the execution-time CBF shield." }[v];
       }
@@ -430,9 +430,9 @@ function project(u0, cons, passes = 5) {
     if (!rows.length) { $("#final-table").innerHTML = pendingHTML("The headline EPI vs EPI+ numbers"); return; }
     const cell = (g, k, st, d = 2) => { const v = st ? g?.stress?.[st]?.[k]?.mean : g?.[k]?.mean; return fmt(v, d); };
     $("#final-table").innerHTML = `<h3>Headline numbers (mean over seeds, 100 held-out episodes)</h3><div class="table-wrap"><table>
-      <tr><th>Scenario</th><th class="num">EPI viol.</th><th class="num">EPI+ viol.</th><th class="num">EPI viol. with spawn</th><th class="num">EPI+ viol. with spawn</th><th class="num">EPI dist.</th><th class="num">EPI+ dist.</th></tr>
-      ${rows.map(([sc, a, b]) => `<tr><td>${sc}</td><td class="num">${cell(a, "violation_rate")}</td><td class="num">${cell(b, "violation_rate", "shield")}</td><td class="num">${cell(a, "violation_rate", "spawn")}</td><td class="num">${cell(b, "violation_rate", "spawn_shield")}</td><td class="num">${cell(a, "mean_dist", null, 3)}</td><td class="num">${cell(b, "mean_dist", "shield", 3)}</td></tr>`).join("")}
-    </table></div><p class="xs muted">EPI+ numbers are with the shield on, as deployed.</p>`;
+      <tr><th>Scenario</th><th class="num">EPI viol.</th><th class="num">EPI + shield viol.</th><th class="num">EPI+ viol.</th><th class="num">EPI viol. with spawn</th><th class="num">EPI+ viol. with spawn</th><th class="num">EPI dist.</th><th class="num">EPI+ dist.</th></tr>
+      ${rows.map(([sc, a, b]) => `<tr><td>${sc}</td><td class="num">${cell(a, "violation_rate")}</td><td class="num">${cell(a, "violation_rate", "shield")}</td><td class="num">${cell(b, "violation_rate", "shield")}</td><td class="num">${cell(a, "violation_rate", "spawn")}</td><td class="num">${cell(b, "violation_rate", "spawn_shield")}</td><td class="num">${cell(a, "mean_dist", null, 3)}</td><td class="num">${cell(b, "mean_dist", "shield", 3)}</td></tr>`).join("")}
+    </table></div><p class="xs muted">EPI+ numbers are with the shield on, as deployed. The "EPI + shield" column applies only U3 to the base policy, which separates the shield's effect from the learning-side upgrades.</p>`;
   })();
 
   /* ---------------------------------------------------------- sandbox */

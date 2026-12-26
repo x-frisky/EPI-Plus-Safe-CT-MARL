@@ -13,7 +13,7 @@
     <div class="title-hero">
       <div style="display:flex;flex-direction:column;gap:var(--s-4)">
         <div class="eyebrow"><span>Reinforcement Learning · course project</span></div>
-        <h1>EPI+: safe continuous-time multi-agent RL, rebuilt and improved</h1>
+        <h1>EPI+: safe continuous-time multi-agent RL, rebuilt, audited and extended</h1>
         <p class="lead">We re-implemented the ICLR 2026 epigraph method for safe multi-robot control, audited it against the official code, and fixed four weaknesses the paper itself reports.</p>
         <div class="cite">Base paper: X. Wang, L. Zhang, H. Pu, H. Li, A. H. Qureshi. <em>Safe Continuous-time Multi-Agent Reinforcement Learning via Epigraph Form.</em> ICLR 2026 (Purdue University). OpenReview U6z5Y1htbe.</div>
         <div class="team">
@@ -297,7 +297,7 @@
 <section class="slide" data-member="5" data-title="EPI+ results">
   <div class="inner">
     <div class="eyebrow"><span class="chip m5"><span class="dot"></span>Member 5</span><span>Results · 3 seeds · 100 held-out episodes each</span></div>
-    <h2>Where EPI+ beats EPI</h2>
+    <h2>EPI vs EPI+ under stress: where it helps, where it does not</h2>
     <div class="controls"><label for="plus-view">Stress test <select id="plus-view">
       <option value="spawn">obstacle appears mid-episode (U4 + U3)</option>
       <option value="dt">fixed decision interval Δt (U2)</option>
@@ -346,7 +346,7 @@
     <div class="cols" style="--n:3">
       <div class="panel"><h3>Reproduced</h3><p class="small">A clean PyTorch EPI, the continuous-time MPE scenarios, the oscillator with exact ground truth, and the paper's baselines, trained on Kaggle with 3 seeds.</p></div>
       <div class="panel"><h3>Audited</h3><p class="small">Seven findings about the paper and its code, two of which (F6, F7) were needed before EPI learned at all in our setting.</p></div>
-      <div class="panel"><h3>Improved</h3><p class="small">EPI+ adds uncertainty-aware planning, a Δt-consistent critic, a provable execution-time shield and dynamic-scene handling, each measured against EPI.</p></div>
+      <div class="panel"><h3>Improved</h3><p class="small">EPI+ adds uncertainty-aware planning, a Δt-consistent critic, an execution-time CBF shield and dynamic-scene handling, each measured against EPI, including where it does not help.</p></div>
     </div>
     <div class="panel" id="final-table"></div>
     <p class="small muted">Code, tests, run logs and this page: github.com/x-frisky/EPI-Plus-Safe-CT-MARL</p>
