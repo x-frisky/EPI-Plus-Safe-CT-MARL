@@ -170,8 +170,16 @@ def daemon(interval_min: float):
     finished results. Exits when the queue is empty and every job is finished."""
     import time
     user = username()
+    seen_err = {}
     while True:
         states = {s: _state(user, s) for s in jobs()}
+        for s, v in list(states.items()):   # Kaggle's status API sometimes reports a running
+            if v in ("error", "cancel"):     # job as an error once: require it twice in a row
+                seen_err[s] = seen_err.get(s, 0) + 1
+                if seen_err[s] < 2:
+                    states[s] = "running"
+            else:
+                seen_err.pop(s, None)
         active = [s for s, v in states.items() if v in ("running", "queued", "unknown")]
         for s, v in states.items():
             marker = JOBS / s / "downloaded"
