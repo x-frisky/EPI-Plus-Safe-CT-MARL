@@ -552,7 +552,7 @@ function project(u0, cons, passes = 5) {
     poll();
     rafLoop(() => { if (!DECK.isCur(sec)) return;
       $("#live-status").innerHTML = ok ? `<span class="dot c"></span>connected · Python, torch ${last.torch} · Δt ${last.dt.toFixed(2)} s` : `<span class="dot"></span>server not running`;
-      $("#live-help").style.display = ok ? "none" : "";
+      $("#live-help").hidden = ok;
       if (!ok || !last) return;
       const kind = `${last.right}|${last.scenario}`;
       if (kind !== rightKind) { rightKind = kind; vR && vR.setColor(last.right === "paper" ? "--bad" : "--plus"); $("#live-scen").value = last.scenario; $("#live-rightpol").value = last.right; }
@@ -560,7 +560,7 @@ function project(u0, cons, passes = 5) {
         $(`#live-${side}-title`).textContent = s.label; $(`#live-${side}-run`).textContent = s.run ? `model: results/runs/${s.run}/model.pt` : "";
         $(`#live-${side}-stats`).innerHTML = stat(s, s.shield ? "shield corrections" : "towers dropped", s.shield ? s.fixes : s.obstacles.length - s.m0);
         if (v) { v.sync(asEnv(s, last.scenario), { trails: s.trails, hit: s.hit, shielded: s.shielded }); v.render(); } }
-      $("#live-log").textContent = last.log.slice(-5).join("\n");
+      $("#live-log").textContent = "Python server log\n" + last.log.slice(-2).join("\n");
       $("#live-play").textContent = last.playing ? "Pause" : "Play";
     });
     $("#live-play").onclick = () => last && post({ action: "play", value: !last.playing });

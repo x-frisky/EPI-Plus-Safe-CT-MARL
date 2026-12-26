@@ -174,11 +174,15 @@ def main():
         def log_message(self, *a):
             pass
 
+        def end_headers(self):
+            # always serve the latest build: without this the browser keeps stale pages after a rebuild
+            self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+            super().end_headers()
+
         def _json(self, obj):
             b = json.dumps(obj).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
-            self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(b)))
             self.end_headers()
             self.wfile.write(b)

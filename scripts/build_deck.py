@@ -1,4 +1,4 @@
-"""Build the multi-page presentation (one page per member) from presentation/deck/.
+"""Build the multi-page presentation (one page per member) from presentation/source/.
 
     .venv/bin/python scripts/aggregate_results.py      # first, after new results
     .venv/bin/python scripts/build_deck.py
@@ -13,12 +13,13 @@ from __future__ import annotations
 
 import json
 import shutil
+import time
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECK = ROOT / "presentation" / "deck"
+DECK = ROOT / "presentation" / "source"
 OUT = ROOT / "presentation" / "site"
 sys.path.insert(0, str(ROOT / "src"))
 
@@ -63,13 +64,13 @@ def main():
     assets.mkdir(parents=True, exist_ok=True)
     for f in ("theme.css", "deck.js", "drones3d.js", "widgets.js"):
         shutil.copy(DECK / f, assets / f)
-    shutil.copy(ROOT / "presentation" / "src" / "sim.js", assets / "sim.js")
+    shutil.copy(DECK / "sim.js", assets / "sim.js")
     summ = ROOT / "results" / "summary.json"
     data = {"results": json.loads(summ.read_text()) if summ.exists() else {"groups": {}},
             "tests": tests_json(), "osc": {"K": LQRGroundTruth().K.round(6).tolist()}}
     (assets / "data.js").write_text("window.EPI_DATA=" + json.dumps(data, separators=(",", ":")) + ";\n")
     pols = {}
-    for p in sorted((ROOT / "presentation" / "policies").glob("*.json")):
+    for p in sorted((DECK / "policies").glob("*.json")):
         d = json.loads(p.read_text())
         key = f"{d['tag']}_{d['scenario']}"
         (assets / f"pol_{key}.js").write_text(
@@ -77,6 +78,7 @@ def main():
             + json.dumps(d, separators=(",", ":")) + ";\n")
         pols[key] = True
 
+    ver = str(int(time.time()))          # cache-buster: every rebuild makes browsers fetch fresh assets
     for pid, (fname, title, libs, need) in PAGES.items():
         body = (DECK / "pages" / f"{pid}.html").read_text()
         head = (f'<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n'
@@ -90,6 +92,8 @@ def main():
         if THREE in libs:
             scripts += '<script src="assets/drones3d.js"></script>\n'
         scripts += '<script src="assets/widgets.js"></script>\n'
+        head = head.replace('.css"', f'.css?v={ver}"')
+        scripts = scripts.replace('.js"></script>', f'.js?v={ver}"></script>').replace(f'.min.js?v={ver}"', '.min.js"')
         main_html = f'<div id="stage" data-page="{pid}">\n{body}\n</div>\n{scripts}'
         (OUT / fname).write_text(f'<!doctype html>\n<html lang="en">\n<head>\n{head}</head>\n<body>\n{main_html}</body>\n</html>\n')
         if pid == "home":

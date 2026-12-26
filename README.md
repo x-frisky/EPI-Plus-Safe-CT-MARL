@@ -27,6 +27,10 @@ Presentation: open `presentation/site/index.html` (hub plus one page per member,
 
 Findings about the paper and its official code: [`notes/FINDINGS.md`](notes/FINDINGS.md).
 
+**Full project report** (every model, improvement, slide and graph explained): [`docs/PROJECT_REPORT.md`](docs/PROJECT_REPORT.md).
+
+**Sharing:** `.venv/bin/python scripts/export_share.py` writes `export/EPI_plus_presentation.zip` (open `index.html`, no install) and `export/EPI_plus_live_demo.zip` (presentation + live server + models; run `start_live_demo.sh` or `start_live_demo.bat`).
+
 The full plan is in [`notes/PROJECT_PLAN.md`](notes/PROJECT_PLAN.md).
 
 ## How to run
@@ -63,6 +67,6 @@ python3 -m venv .venv
 | `scripts/` | Training, evaluation, sweeps, benchmarks |
 | `configs/` | Per-scenario configs |
 | `results/` | Measured results (CSV, JSON, figures) |
-| `presentation/` | Presentation: `deck/` sources, `site/` built pages (`scripts/build_deck.py`) |
+| `presentation/` | `site/`: the built presentation (served by the live server); `source/`: its pages, styles, scripts and exported policies |
 | `reference/epi_official/` | The authors' official code (MIT), kept unmodified as a reference |
 | `notes/` | Plan and notes |

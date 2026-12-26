@@ -24,7 +24,7 @@ The presentation is a small website: a hub page plus one page per member, in the
 | `m4.html` | 4 · Tests & reproduction | Test suite, live code, learning curves, summary table, FAQ | Filter tests ("shield"); **Insert a bug** → **Run tests** → **Reset code**; switch scenario and curve |
 | `m5.html` | 5 · EPI+ & demo | Upgrades, stress tests, each upgrade alone, sandbox, conclusion, FAQ | Step through the tests; in the sandbox **click to drop obstacles**, raise Δt and noise |
 
-Keys: ← → move between slides (and pages), **N** shows presenter notes, **T** switches light/dark. Put your names in the `TEAM` list at the top of `presentation/deck/deck.js`, then rebuild.
+Keys: ← → move between slides (and pages), **N** shows presenter notes, **T** switches light/dark. Put your names in the `TEAM` list at the top of `presentation/source/deck.js`, then rebuild.
 
 ## Running the presentation
 

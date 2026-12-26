@@ -8,3 +8,4 @@ results/runs/
 paper/*.pdf
 kaggle_jobs/
 .ref/
+export/

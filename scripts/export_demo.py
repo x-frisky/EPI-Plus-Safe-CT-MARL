@@ -3,7 +3,7 @@
     .venv/bin/python scripts/export_demo.py results/runs/epi_formation_s113 --as epi
     .venv/bin/python scripts/export_demo.py results/runs/epiplus_formation_s113 --as epiplus
 
-Writes presentation/policies/<as>_<scenario>.json with each agent's layers, the
+Writes presentation/source/policies/<as>_<scenario>.json with each agent's layers, the
 AdaptiveTanh slopes, the env settings the policy expects (observation mode etc.), and
 parity test vectors (inputs and PyTorch outputs) so the page can check its own JS
 forward pass against PyTorch on load.
@@ -45,7 +45,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("run")
     ap.add_argument("--as", dest="tag", required=True)
-    ap.add_argument("--out", default=str(ROOT / "presentation" / "policies"))
+    ap.add_argument("--out", default=str(ROOT / "presentation" / "source" / "policies"))
     a = ap.parse_args()
     run = Path(a.run)
     cfg = json.loads((run / "config.json").read_text())["args"]
