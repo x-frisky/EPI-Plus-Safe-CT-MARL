@@ -7,6 +7,8 @@ Course project (Reinforcement Learning). I re-implemented and improved:
 >
 > The PDF is not stored in this repo. To keep a local copy, download it into `paper/` (that folder is git-ignored).
 
+Write-up: [What I found re-implementing an ICLR 2026 safe multi-agent RL paper](https://x-frisky.github.io/posts/epi-plus.html)
+
 ## Final results
 
 Final method: **EPI with my fixes F6–F7, plus the U3 safety shield.** All numbers come from Kaggle runs (100 held-out episodes per seed); full tables are in [`notes/RESULTS.md`](notes/RESULTS.md).
