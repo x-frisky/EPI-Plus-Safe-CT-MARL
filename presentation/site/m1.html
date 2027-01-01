@@ -6,7 +6,7 @@
 <title>EPI+ · Problem and theory</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="assets/theme.css?v=1798276077">
+<link rel="stylesheet" href="assets/theme.css?v=1798765454">
 </head>
 <body>
 <div id="stage" data-page="m1">
@@ -33,10 +33,10 @@
     <div class="col" style="width:640px">
       <div class="card tight"><span class="tag">What the paper reports</span><span class="d">Lower cost and fewer violations than MAPPO-Lagrangian and penalty baselines on continuous-time multi-particle and MuJoCo tasks.</span></div>
       <div class="card tight"><span class="tag">What the paper admits (appendix)</span><span class="d">Fails under medium and high noise · worse as Δt grows · safety is learned, never enforced · fixed layouts only.</span></div>
-      <div class="card tight note"><span class="d">These four admitted weaknesses are the targets of our upgrades, presented by Member 5.</span></div>
+      <div class="card tight note"><span class="d">These four admitted weaknesses are the targets of my upgrades, covered on the EPI+ page.</span></div>
     </div>
   </div>
-  <aside class="notes">Give the one-line idea: learn two smooth critics and combine them with a max. Then point to the right column: the weaknesses come from the paper's own appendix, not from us choosing easy targets.</aside>
+  <aside class="notes">Give the one-line idea: learn two smooth critics and combine them with a max. Then point to the right column: the weaknesses come from the paper's own appendix, not from me choosing easy targets.</aside>
 </section>
 
 <section id="epigraph">
@@ -70,22 +70,22 @@
 </section>
 
 <section id="faq1" class="statement">
-  <div class="head"><span class="eyebrow">FAQ · Problem &amp; theory</span><h2 class="title">Questions we expect</h2></div>
+  <div class="head"><span class="eyebrow">FAQ · Problem &amp; theory</span><h2 class="title">Questions I expect</h2></div>
   <div class="faq">
     <details><summary>Why not just add a large penalty for collisions?</summary><p>A penalty makes the value function jump at the obstacle boundary. The critic is trained on the HJB equation, which needs gradients, and a jump has no useful gradient. The epigraph form replaces the jump with the maximum of two smooth functions.</p></details>
     <details><summary>Why continuous time instead of ordinary discrete-step RL?</summary><p>Real robots make decisions at irregular moments. A discrete-time method learns for one fixed step size and degrades when the step changes. Continuous-time RL learns the underlying dynamics, so any Δt can be used.</p></details>
-    <details><summary>What does the budget z mean physically?</summary><p>z is the largest future cost we are willing to accept. The smallest z for which the epigraph value is still safe equals the best achievable cost, so searching over z recovers the original constrained answer (Lemma 3.1).</p></details>
-    <details><summary>Is this a guarantee of safety?</summary><p>No. EPI learns to be safe and reports a violation rate. That is exactly the weakness our shield (U3) addresses, presented by Member 5.</p></details>
+    <details><summary>What does the budget z mean physically?</summary><p>z is the largest future cost I am willing to accept. The smallest z for which the epigraph value is still safe equals the best achievable cost, so searching over z recovers the original constrained answer (Lemma 3.1).</p></details>
+    <details><summary>Is this a guarantee of safety?</summary><p>No. EPI learns to be safe and reports a violation rate. That is exactly the weakness my shield (U3) addresses, covered on the EPI+ page.</p></details>
   </div>
-  <aside class="notes">Open a question only if asked; otherwise move on with the right arrow, which goes to Member 2's page.</aside>
+  <aside class="notes">Open a question only if asked; otherwise move on with the right arrow, which goes to the next page.</aside>
 </section>
 
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="assets/sim.js?v=1798276077"></script>
-<script src="assets/data.js?v=1798276077"></script>
-<script src="assets/deck.js?v=1798276077"></script>
-<script src="assets/drones3d.js?v=1798276077"></script>
-<script src="assets/widgets.js?v=1798276077"></script>
+<script src="assets/sim.js?v=1798765454"></script>
+<script src="assets/data.js?v=1798765454"></script>
+<script src="assets/deck.js?v=1798765454"></script>
+<script src="assets/drones3d.js?v=1798765454"></script>
+<script src="assets/widgets.js?v=1798765454"></script>
 </body>
 </html>

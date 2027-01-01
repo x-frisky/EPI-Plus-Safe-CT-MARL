@@ -1,8 +1,8 @@
-/* Deck engine: scales the 1920x1080 stage, slide navigation within a page and across member
-   pages, navbar, progress bar, footer, presenter notes (N), theme (T), per-member timer.
-   Edit TEAM to put the presenters' names on every page. */
+/* Deck engine: scales the 1920x1080 stage, slide navigation within a page and across
+   pages, navbar, progress bar, footer, presenter notes (N), theme (T), per-page timer.
+   TEAM holds the presenter name shown on every page. */
 "use strict";
-const TEAM = ["Member 1", "Member 2", "Member 3", "Member 4", "Member 5"];
+const TEAM = ["Syed Mohsin Ali", "Syed Mohsin Ali", "Syed Mohsin Ali", "Syed Mohsin Ali", "Syed Mohsin Ali"];
 const PAGES = [
   { id: "home", file: "index.html", label: "Home", topic: "Overview" },
   { id: "m1", file: "m1.html", label: "Problem", topic: "Problem & theory" },

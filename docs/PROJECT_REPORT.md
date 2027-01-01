@@ -1,6 +1,6 @@
 # EPI+ — Project report
 
-Reinforcement Learning course project. This document explains everything we did, every model we trained, every improvement and its measured effect, and every slide, graph and live demo in our presentation.
+Reinforcement Learning course project. This document explains everything I did, every model I trained, every improvement and its measured effect, and every slide, graph and live demo in my presentation.
 
 - Code and data: https://github.com/x-frisky/EPI-Plus-Safe-CT-MARL
 - Base paper: X. Wang, L. Zhang, H. Pu, H. Li, A. H. Qureshi, *Safe Continuous-time Multi-Agent Reinforcement Learning via Epigraph Form*, ICLR 2026 (Purdue University), OpenReview U6z5Y1htbe.
@@ -9,29 +9,29 @@ Reinforcement Learning course project. This document explains everything we did,
 
 ## 1. Summary in one page
 
-**Problem.** A team of robots (we draw them as drones) must reach goals in a shared arena without colliding with obstacles or each other. Decisions happen at irregular moments in time, so the problem is posed in continuous time. Each robot decides only from its own sensors.
+**Problem.** A team of robots (I draw them as drones) must reach goals in a shared arena without colliding with obstacles or each other. Decisions happen at irregular moments in time, so the problem is posed in continuous time. Each robot decides only from its own sensors.
 
 **Base method (EPI).** The paper rewrites the constrained problem in *epigraph form*: instead of one value function with a collision penalty (which jumps at obstacle edges and cannot be learned well), it learns two smooth critics — the future cost and the worst future constraint — and combines them with a budget variable *z*. Critics are trained with physics-informed losses on the Hamilton–Jacobi–Bellman (HJB) equation, and each robot's policy minimizes a Hamiltonian through learned dynamics models.
 
-**What we did.**
+**What I did.**
 
 1. **Re-implemented EPI from scratch** in PyTorch, with the paper's continuous-time multi-particle environments, an exact-answer oscillator test system, and the paper's baselines (MAPPO-Lagrangian and EPI without the epigraph form).
-2. **Audited the paper against the authors' code** and found seven issues (F1–F7). Two of them, **F6 and F7, had to be fixed before EPI learned at all** in our faithful setup.
+2. **Audited the paper against the authors' code** and found seven issues (F1–F7). Two of them, **F6 and F7, had to be fixed before EPI learned at all** in my faithful setup.
 3. **Designed four upgrades (U1–U4)**, one per weakness the paper reports in its own appendix, and tested each one.
 4. **Trained about 50 runs on Kaggle** (3 seeds, 30,000 episodes each for the main runs) and evaluated each on 100 held-out episodes and 11 stress tests.
-5. Built a **five-presenter interactive presentation** with live 3D drones running the trained networks, an automated demo with subtitles, and a **live server** that runs our real Python code.
+5. Built a **five-part interactive presentation** with live 3D drones running the trained networks, an automated demo with subtitles, and a **live server** that runs my real Python code.
 
 **Headline results.**
 
 | Result | Numbers |
 |---|---|
-| The paper's method as published did not learn in our setup | Formation, 1,000 episodes: final distance **0.92**, collisions in **90%** of test episodes |
-| Our fixes F6 + F7 make it learn | same budget: **0.39**, **0%** collisions; after full training (30k episodes, 3 seeds): **0.077** |
-| EPI (with our fixes) beats the paper's main baseline | final distance 0.08 / 0.11 / 0.54 vs MAPPO-Lagrangian 1.40 / 1.51 / 1.43 (Formation / Target / Corridor) |
-| Our shield (U3) makes it safer where it was unsafe | collisions Target **40% → 16.5%**, Corridor **13% → 7%**; with a tower dropped mid-episode Target **52% → 22.5%**, Corridor **30% → 10%**; distance to goal unchanged |
+| The paper's method as published did not learn in my setup | Formation, 1,000 episodes: final distance **0.92**, collisions in **90%** of test episodes |
+| My fixes F6 + F7 make it learn | same budget: **0.39**, **0%** collisions; after full training (30k episodes, 3 seeds): **0.077** |
+| EPI (with my fixes) beats the paper's main baseline | final distance 0.08 / 0.11 / 0.54 vs MAPPO-Lagrangian 1.40 / 1.51 / 1.43 (Formation / Target / Corridor) |
+| My shield (U3) makes it safer where it was unsafe | collisions Target **40% → 16.5%**, Corridor **13% → 7%**; with a tower dropped mid-episode Target **52% → 22.5%**, Corridor **30% → 10%**; distance to goal unchanged |
 | Two learning upgrades did not work | U1 (ensemble) and U2 (discrete residual) made results worse; reported as negative results |
 
-**Final method (what we call EPI+ in the presentation):** the paper's EPI **+ our fixes F6–F7 + the U3 safety shield.**
+**Final method (what I call EPI+ in the presentation):** the paper's EPI **+ my fixes F6–F7 + the U3 safety shield.**
 
 ---
 
@@ -47,11 +47,11 @@ Reinforcement Learning course project. This document explains everything we did,
 | Training and evaluation on Kaggle | Done: 50 finished runs used | `results/runs/` (local), `results/summary.json` |
 | Results tables | Done | `notes/RESULTS.md` |
 | Audit findings | Done | `notes/FINDINGS.md` |
-| Interactive presentation, one page per presenter, FAQ per part | Done | `presentation/site/` |
+| Interactive presentation, one page per part, FAQ per part | Done | `presentation/site/` |
 | Presenter notes per slide | Done | press **N** in the deck |
 | 3D scenes, live charts, interactive math and architecture diagrams | Done | see section 9 |
-| Editable, runnable code with live tests | Done | Member 4, slide "Live code" |
-| Live split-screen sandbox with obstacles dropped mid-run | Done | Member 5, slide "Live sandbox" |
+| Editable, runnable code with live tests | Done | Tests page, slide "Live code" |
+| Live split-screen sandbox with obstacles dropped mid-run | Done | EPI+ page, slide "Live sandbox" |
 | Automated demo with subtitles (and optional voice) | Done | `tour.html` ("Auto demo") |
 | Live server running the real Python code | Done | `scripts/live_server.py` → `live.html` |
 | This report | Done | `docs/PROJECT_REPORT.md` |
@@ -60,7 +60,6 @@ Reinforcement Learning course project. This document explains everything we did,
 
 - The stress-test and per-upgrade tables use 2 seeds for several settings (the last Kaggle shards were skipped to finish on time); the main reproduction uses 3 seeds.
 - The "paper as published" numbers come from a single-seed pilot run (1,000–3,000 episodes, 20 test episodes), not from a full 3-seed run.
-- Presenter names in the deck are placeholders ("Member 1" … "Member 5"); edit `TEAM` in `presentation/source/deck.js`.
 
 ---
 
@@ -93,9 +92,9 @@ Centralized training (critics see the full state), decentralized execution (each
 
 ---
 
-## 4. Every model we trained or used
+## 4. Every model I trained or used
 
-### 4.1 EPI (our implementation) — `src/epiplus/algo/epi.py`
+### 4.1 EPI (my implementation) — `src/epiplus/algo/epi.py`
 
 | Network | Count | Input | Architecture | Trained by |
 |---|---|---|---|---|
@@ -106,7 +105,7 @@ Centralized training (critics see the full state), decentralized execution (each
 | Constraint-cost model c_φ | one per agent | x, joint action, Δt | 128-128-1 | regression |
 | Policy π_θ | one per agent | own observation o_i, Δt | 128 ReLU – 128 ReLU – 64 AdaptiveTanh – 2 AdaptiveTanh | minimize the epigraph Hamiltonian |
 
-Hyperparameters (paper Table 1 where given, official code otherwise): γ = 0.99 per second, actor learning rate 1e-4, critic 1e-3, model 1e-3, z ∈ [0, 10], z_bias = 0.02 (official 0.2, rescaled for our constraint scale), task cost = distance / 2, exploration noise variance 0.1, gradient clip 1.0. Training: 30,000 episodes × 50 decisions per run for the main results.
+Hyperparameters (paper Table 1 where given, official code otherwise): γ = 0.99 per second, actor learning rate 1e-4, critic 1e-3, model 1e-3, z ∈ [0, 10], z_bias = 0.02 (official 0.2, rescaled for my constraint scale), task cost = distance / 2, exploration noise variance 0.1, gradient clip 1.0. Training: 30,000 episodes × 50 decisions per run for the main results.
 
 ### 4.2 "EPI without epigraph" (ablation baseline)
 
@@ -116,7 +115,7 @@ Same code with `epigraph=False`: one value function trained on cost + collision 
 
 Multi-agent PPO with Gaussian policies (learned log-std), a return critic and a cost critic, and a Lagrange multiplier λ updated by dual ascent on the collision cost. Adapted to continuous time with Δt-aware generalized advantage estimation (GAE) and a small HJB residual term. Settings: γ 0.99, GAE λ 0.95, PPO clip 0.2, 5 epochs per update, actor lr 3e-4, critic lr 1e-3, λ lr 0.05, cost budget 0.
 
-### 4.4 Our upgrades (EPI+ switches; all off = EPI)
+### 4.4 My upgrades (EPI+ switches; all off = EPI)
 
 | Upgrade | Target weakness (paper appendix) | What it changes | Outcome |
 |---|---|---|---|
@@ -131,7 +130,7 @@ Not a learned model. For each robot and each nearby obstacle or robot it builds 
 
 ### 4.6 Oscillator ground truth — `src/epiplus/envs/oscillator.py`
 
-Two masses on springs, each controlled by one agent, must keep x₁ ≤ x₂ + 0.02. The exact optimal controller is LQR (from the continuous algebraic Riccati equation, solved with SciPy), plus a CBF safety filter. We use it to test the critic math against exact values and to expose finding F1.
+Two masses on springs, each controlled by one agent, must keep x₁ ≤ x₂ + 0.02. The exact optimal controller is LQR (from the continuous algebraic Riccati equation, solved with SciPy), plus a CBF safety filter. I use it to test the critic math against exact values and to expose finding F1.
 
 ---
 
@@ -147,7 +146,7 @@ Continuous-time multi-particle environments (CT-MPE), layouts copied from the of
 | Line | 3 | 2 | line up at the far side |
 | Cooperative navigation | 3 | 0 | cover 3 landmarks (nearest goal) |
 
-- **Physics:** ṗ = v, v̇ = 2u − 2.5v, integrated with semi-implicit Euler for each Δt. We damp as a rate (per second), as the paper's equation says; the official code damps once per step (finding F2).
+- **Physics:** ṗ = v, v̇ = 2u − 2.5v, integrated with semi-implicit Euler for each Δt. I damp as a rate (per second), as the paper's equation says; the official code damps once per step (finding F2).
 - **Action:** 2-D acceleration in [−1, 1]².
 - **Observation (policy):** own velocity, position, offset to goal, offsets to obstacles and teammates (14 numbers on Formation).
 - **State (critics):** all positions and velocities, obstacle positions, and the time left τ.
@@ -160,7 +159,7 @@ Continuous-time multi-particle environments (CT-MPE), layouts copied from the of
 
 ## 6. Improvements and results
 
-### 6.1 Our fixes make the paper's method learn (F6, F7)
+### 6.1 My fixes make the paper's method learn (F6, F7)
 
 | Formation, pilot runs (1 seed, 20 test episodes) | Final distance | Collisions |
 |---|---|---|
@@ -169,7 +168,7 @@ Continuous-time multi-particle environments (CT-MPE), layouts copied from the of
 | + F7: time-left input τ (and z_bias 0.02), 1,000 episodes | **0.39** | **0%** |
 | with both fixes, full training (30k episodes, 3 seeds, 100 test episodes) | **0.077** | 4% |
 
-### 6.2 Reproduction: EPI (with our fixes) vs the paper's baselines
+### 6.2 Reproduction: EPI (with my fixes) vs the paper's baselines
 
 3 seeds, 30k episodes, 100 held-out episodes per seed.
 
@@ -187,7 +186,7 @@ Continuous-time multi-particle environments (CT-MPE), layouts copied from the of
 
 The paper's ranking holds: EPI reaches the goal, the baselines do not. But EPI still collides in about 40% of Target episodes, which motivates the shield.
 
-### 6.3 Our shield (U3)
+### 6.3 My shield (U3)
 
 Same trained EPI policies, shield off vs on. Separate stress-test runs (2 seeds for this table).
 
@@ -209,12 +208,12 @@ The shield more than halves collisions where the policy is unsafe and leaves the
 | + U4 dynamic scenes | 1 | 0.045 | 89% | 90% |
 | all four (EPI+) | 2 | 0.306 | 55% | 55% |
 
-The full four-upgrade package is worse than EPI on standard episodes; that is why our final method uses only the fixes plus the shield.
+The full four-upgrade package is worse than EPI on standard episodes; that is why my final method uses only the fixes plus the shield.
 
 ### 6.5 Other stress tests
 
-- **Process noise (σ = 0.6):** both EPI and EPI+ collide in almost every Formation and Corridor episode. U1 did not fix this within our budget.
-- **Fixed decision interval Δt:** start positions are fixed and the policy is deterministic, so each fixed-Δt result is one repeated episode per seed; we do not draw conclusions from it.
+- **Process noise (σ = 0.6):** both EPI and EPI+ collide in almost every Formation and Corridor episode. U1 did not fix this within my budget.
+- **Fixed decision interval Δt:** start positions are fixed and the policy is deterministic, so each fixed-Δt result is one repeated episode per seed; I do not draw conclusions from it.
 
 ---
 
@@ -223,9 +222,9 @@ The full four-upgrade package is worse than EPI on standard episodes; that is wh
 | ID | Finding | Evidence |
 |---|---|---|
 | F1 | The oscillator's ground-truth CBF never activates: the barrier depends on positions, the control on accelerations, so ∇hᵀB = 0 and the official code silently runs plain LQR. | High-order CBF: violations 4/200 → 0/200 (`tests/test_envs.py`) |
-| F2 | The official simulator damps velocity once per step, so its physics change with Δt. | ours damps per second |
+| F2 | The official simulator damps velocity once per step, so its physics change with Δt. | mine damps per second |
 | F3 | Smaller mismatches: z range (code 50, paper 10), unstated contact forces, unstated Δt sampling. | logged |
-| F4 | z* in the code is a heuristic (V_ret + α·relu(V_cons) + bias), not Eq. 8. | we use the closed form |
+| F4 | z* in the code is a heuristic (V_ret + α·relu(V_cons) + bias), not Eq. 8. | I use the closed form |
 | F5 | The VGI target uses the Jacobian of the rate f instead of the transition x′ (drops the identity term). | exact on a linear system; code's form off by > 0.1 |
 | F6 | False action links in the learned dynamics dominated the actor gradient. | false-link size 1.87 vs true 2.83; with global state 0.65 |
 | F7 | The return critic must know the time left (episodes end at 5 s). | Formation 0.71 → 0.39 at 1,000 episodes, 0 collisions |
@@ -257,10 +256,10 @@ Open `presentation/site/index.html` (or run the live server, section 11). Keys: 
 | Slide | What it shows | How to read it / what to click |
 |---|---|---|
 | Cover | Title, base paper, live **3D drones**: the trained EPI+ policy flying Formation | the drones are the real network running in the browser; drag to orbit |
-| Outline | Five presenter cards and the FAQ card | click a card to open that presenter's page |
+| Outline | Five part cards and the FAQ card | click a card to open that part's page |
 | Results at a glance | Three numbers computed from the data: ×-closer to goal than MAPPO-Lag; 7 findings; shield collision drop on Target | the honest caveat about U1/U2 is under the cards |
 
-### Member 1 — Problem & theory (`m1.html`)
+### Part 1 — Problem & theory (`m1.html`)
 
 | Slide | What it shows | Graph / interaction |
 |---|---|---|
@@ -270,7 +269,7 @@ Open `presentation/site/index.html` (or run the live server, section 11). Keys: 
 | 04 Value landscape | **3D surface** of the value over the Formation arena (illustrative, built from the real layout) | drag to rotate, scroll to zoom; switch Epigraph / Penalty: the penalty surface has walls |
 | FAQ | 4 expected questions | click a question to open its answer |
 
-### Member 2 — Algorithm & audit (`m2.html`)
+### Part 2 — Algorithm & audit (`m2.html`)
 
 | Slide | What it shows | Graph / interaction |
 |---|---|---|
@@ -279,16 +278,16 @@ Open `presentation/site/index.html` (or run the live server, section 11). Keys: 
 | 07 Findings | F1–F7 with their evidence | — |
 | FAQ | 4 questions | click to open |
 
-### Member 3 — Environment (`m3.html`)
+### Part 3 — Environment (`m3.html`)
 
 | Slide | What it shows | Graph / interaction |
 |---|---|---|
 | 08 Live environment | **3D arena**: the trained EPI policy flying the chosen scenario | click the ground to drop a red tower (the base policy cannot see it); change scenario and Δt; drag to orbit |
 | 09 Irregular time | **bar chart**: how many decisions fall into each Δt bin in one sampled episode | press "Resample episode" |
-| 10 Oscillator (F1) | **line chart** of x₁ − x₂ over time: red = paper's first-order CBF, green = our high-order CBF, dashed = limit 0.02 | move the sliders; with v₁ high and v₂ negative the red line crosses the limit |
+| 10 Oscillator (F1) | **line chart** of x₁ − x₂ over time: red = paper's first-order CBF, green = my high-order CBF, dashed = limit 0.02 | move the sliders; with v₁ high and v₂ negative the red line crosses the limit |
 | FAQ | 4 questions | click to open |
 
-### Member 4 — Tests & reproduction (`m4.html`)
+### Part 4 — Tests & reproduction (`m4.html`)
 
 | Slide | What it shows | Graph / interaction |
 |---|---|---|
@@ -298,11 +297,11 @@ Open `presentation/site/index.html` (or run the live server, section 11). Keys: 
 | 14 Summary table | final distance, collision rate, reward for all 9 method × scenario cells; best distance in violet | — |
 | FAQ | 4 questions | click to open |
 
-### Member 5 — EPI+ & demo (`m5.html`)
+### Part 5 — EPI+ & demo (`m5.html`)
 
 | Slide | What it shows | Graph / interaction |
 |---|---|---|
-| 15 Our contribution | three cards: fixes (90% → 0%), shield (Target 40% → 17%), U1/U2 rejected; the final-method definition | — |
+| 15 My contribution | three cards: fixes (90% → 0%), shield (Target 40% → 17%), U1/U2 rejected; the final-method definition | — |
 | 16 Upgrades | U1–U4 and the weakness each one targets | — |
 | 17 Stress tests | **bar chart**, EPI (cyan) vs all-four-upgrades EPI+ (violet) per scenario | choose the test (shield / tower dropped / noise / fixed Δt) and the metric (collision rate / final distance); the side card explains each |
 | 18 Each upgrade alone | the ablation table (red = worse than EPI) and worked / did-not-work cards | — |
@@ -316,19 +315,19 @@ A 90-second self-running demo with subtitles; "Voice: on" reads them aloud (brow
 
 1. The task — three drones fly to formation.
 2. Continuous time — the same policy with random Δt.
-3. Our fixes — the paper's method as published (red, misses the formation and collides) next to our fixed version.
-4. Our shield — a tower is dropped near a drone's goal: without the shield the drone flies into it; with it, 0 collisions.
+3. My fixes — the paper's method as published (red, misses the formation and collides) next to my fixed version.
+4. My shield — a tower is dropped near a drone's goal: without the shield the drone flies into it; with it, 0 collisions.
 5. Results — the measured collision drops (cards from the data).
 6. What did not work — U1 and U2.
 7. Summary — the final method.
 
 ### Live server (`live.html`)
 
-Shows the **real Python code** running: `scripts/live_server.py` loads the trained PyTorch models from `results/runs/…/model.pt` and steps our Python simulator and CBF shield in real time, streaming the state to 3D drones in the page. Left: EPI; right: EPI + shield, or the paper's method as published. Click the ground to drop a tower into both; the bottom strip shows the Python server log (shield corrections, collisions); each arena shows the Python step time.
+Shows the **real Python code** running: `scripts/live_server.py` loads the trained PyTorch models from `results/runs/…/model.pt` and steps my Python simulator and CBF shield in real time, streaming the state to 3D drones in the page. Left: EPI; right: EPI + shield, or the paper's method as published. Click the ground to drop a tower into both; the bottom strip shows the Python server log (shield corrections, collisions); each arena shows the Python step time.
 
 ---
 
-## 10. Everything we used
+## 10. Everything I used
 
 | Area | Tool | Used for |
 |---|---|---|

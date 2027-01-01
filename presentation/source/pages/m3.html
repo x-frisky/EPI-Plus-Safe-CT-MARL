@@ -47,19 +47,19 @@
     <div class="col grow">
       <div class="card"><span class="d">Two masses on springs must keep x₁ ≤ x₂ + 0.02. The paper's ground truth is LQR plus a control-barrier-function (CBF) filter.</span></div>
       <div class="card"><span class="d">The barrier depends only on positions, but the control acts on accelerations, so <span class="mono">∇hᵀB = 0</span>. The filter never changes the action: the official code silently runs plain LQR.</span></div>
-      <div class="card note ok"><span class="d"><b>Our fix:</b> a second-order barrier. Over 200 random starts: 4 violations → 0. The same idea powers our shield (U3).</span></div>
+      <div class="card note ok"><span class="d"><b>My fix:</b> a second-order barrier. Over 200 random starts: 4 violations → 0. The same idea powers my shield (U3).</span></div>
     </div>
   </div>
   <aside class="notes">Set v1 high and v2 negative: the red line crosses the limit, the green one does not.</aside>
 </section>
 
 <section id="faq3" class="statement">
-  <div class="head"><span class="eyebrow">FAQ · Environments</span><h2 class="title">Questions we expect</h2></div>
+  <div class="head"><span class="eyebrow">FAQ · Environments</span><h2 class="title">Questions I expect</h2></div>
   <div class="faq">
-    <details><summary>Why multi-particle tasks and not MuJoCo robots?</summary><p>We train on free Kaggle CPUs. The multi-particle tasks are where the paper makes its main safety comparisons, and each run already takes 4–7 hours. MuJoCo is listed as future work.</p></details>
+    <details><summary>Why multi-particle tasks and not MuJoCo robots?</summary><p>I train on free Kaggle CPUs. The multi-particle tasks are where the paper makes its main safety comparisons, and each run already takes 4–7 hours. MuJoCo is listed as future work.</p></details>
     <details><summary>Is the robot in the live demo really the trained network?</summary><p>Yes. The policy weights are exported from PyTorch and run in the browser. On load, the page checks that the browser and PyTorch give the same outputs on test vectors (the difference is about one in a million).</p></details>
-    <details><summary>Why does the robot ignore an obstacle I drop?</summary><p>The base EPI policy was trained on fixed layouts, so its observation has no slot for a new obstacle. That is the weakness our upgrade U4 targets, shown in Member 5's sandbox.</p></details>
+    <details><summary>Why does the robot ignore an obstacle I drop?</summary><p>The base EPI policy was trained on fixed layouts, so its observation has no slot for a new obstacle. That is the weakness my upgrade U4 targets, shown in the EPI+ sandbox.</p></details>
     <details><summary>Where does the training data come from?</summary><p>There is no dataset. The simulator generates every transition during training, with a new random sequence of time steps each episode.</p></details>
   </div>
-  <aside class="notes">Right arrow continues to Member 4.</aside>
+  <aside class="notes">Right arrow continues to the next page.</aside>
 </section>

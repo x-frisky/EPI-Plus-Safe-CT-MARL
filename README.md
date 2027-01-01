@@ -23,7 +23,7 @@ Final method: **EPI with my fixes F6–F7, plus the U3 safety shield.** All numb
 
 The stress-test and per-upgrade tables use 2 seeds for some settings (the last Kaggle shards were skipped to finish on time).
 
-Presentation: open `presentation/site/index.html` (slides with live 3D drones). Training on Kaggle and other run instructions: [`notes/TEAM_GUIDE.md`](notes/TEAM_GUIDE.md).
+Presentation: open `presentation/site/index.html` (slides with live 3D drones). Training on Kaggle and other run instructions: [`notes/RUN_GUIDE.md`](notes/RUN_GUIDE.md).
 
 Findings about the paper and its official code: [`notes/FINDINGS.md`](notes/FINDINGS.md).
 
@@ -48,7 +48,7 @@ All commands run from the project folder after the setup below.
 | Final results tables | `.venv/bin/python scripts/aggregate_results.py && .venv/bin/python scripts/make_results_md.py` | writes `results/summary.json` and `notes/RESULTS.md` |
 | Rebuild the presentation | `.venv/bin/python scripts/build_deck.py` | writes `presentation/site/` |
 | Train one run (slow on a laptop) | `.venv/bin/python scripts/train.py --algo epi --scenario formation --episodes 3000` | about 10 minutes; the real runs used 30k episodes on Kaggle |
-| Train on Kaggle | see `notes/TEAM_GUIDE.md` | needs `.venv/bin/kaggle auth login` |
+| Train on Kaggle | see `notes/RUN_GUIDE.md` | needs `.venv/bin/kaggle auth login` |
 
 ## Setup (CPU only)
 

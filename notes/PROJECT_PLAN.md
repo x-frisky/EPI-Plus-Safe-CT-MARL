@@ -1,18 +1,18 @@
 # Project Plan — EPI+ : Improving Safe Continuous-time Multi-Agent RL
 
-**Base paper (only source we use):** Wang, Zhang, Pu, Li, Qureshi — *Safe Continuous-time Multi-Agent Reinforcement Learning via Epigraph Form*, ICLR 2026 (Purdue).
+**Base paper (only source I use):** Wang, Zhang, Pu, Li, Qureshi — *Safe Continuous-time Multi-Agent Reinforcement Learning via Epigraph Form*, ICLR 2026 (Purdue).
 File: `paper/EPI_ICLR2026_official_proceedings.pdf` · OpenReview `U6z5Y1htbe` · official code: github.com/Wangxuefeng1024/Safe-Continuous-time-Multi-Agent-Reinforcement-Learning-via-Epigraph-Form (MIT)
 
 Status: **Plan approved. P0 (setup) done:** `.venv` with torch 2.16 CPU, package skeleton, official code in `reference/epi_official/`, CPU benchmark run. **Next: P1 (environments).**
 
-Setup for every member:
+Setup:
 ```bash
 python3 -m venv .venv && .venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
 .venv/bin/pip install -r requirements.txt && .venv/bin/pip install -e . --no-deps
 .venv/bin/pytest -q
 ```
 
-Note from reading the official code: its default `--z_max` is 50, while the paper's Table 1 says 0–10 for MPE. We follow the paper and log this mismatch.
+Note from reading the official code: its default `--z_max` is 50, while the paper's Table 1 says 0–10 for MPE. I follow the paper and log this mismatch.
 
 ---
 
@@ -40,7 +40,7 @@ Note from reading the official code: its default `--z_max` is 50, while the pape
 Baselines: MACPO, MAPPO-Lag, SAC-Lag, EPPO, CBF. Metrics: cumulative reward, **violation rate** over 100 eval episodes, distance to target.
 Setup: 30,000 episodes × 50 steps, seeds 113–120, on 4×A5000 + 8×A6000 GPUs.
 
-## 2. Weaknesses the paper itself admits (our improvement targets)
+## 2. Weaknesses the paper itself admits (my improvement targets)
 
 | # | Evidence in the paper | What goes wrong |
 |---|---|---|
@@ -50,7 +50,7 @@ Setup: 30,000 episodes × 50 steps, seeds 113–120, on 4×A5000 + 8×A6000 GPUs
 | W4 | Fig. 9, App. D.4 | Results are sensitive to z; z* sits at the clip bound z_max for a long time early in training |
 | W5 | App. C | Fixed obstacle layouts and fixed agent counts (2–3); no obstacles appearing mid-episode |
 
-## 3. Our method: EPI+ (four upgrades)
+## 3. My method: EPI+ (four upgrades)
 
 Each upgrade is a switch, so every result is a clean ablation: EPI vs EPI + upgrade.
 
@@ -63,7 +63,7 @@ Replace the first-order terms in L_Residual and L_VGI with the discrete form tha
 → *Claim:* the curve of distance to target vs Δt (0.03–0.20) stays flat where EPI's rises.
 
 **U3 — Execution-time safety shield (targets W3).**
-Add a decentralized CBF-QP filter on each agent's action. Agents are double integrators, so the barrier needs a second-order (high-order) CBF: h = ‖pᵢ − pⱼ‖² − (rᵢ + rⱼ + margin)². We use the closed-form projection for one constraint (the same formula as the paper's App. C.3), and sequential projection when there are several. The barrier comes from known geometry, not a learned one. That is the difference from the paper's CBF baseline, which uses a learned ∇B.
+Add a decentralized CBF-QP filter on each agent's action. Agents are double integrators, so the barrier needs a second-order (high-order) CBF: h = ‖pᵢ − pⱼ‖² − (rᵢ + rⱼ + margin)². I use the closed-form projection for one constraint (the same formula as the paper's App. C.3), and sequential projection when there are several. The barrier comes from known geometry, not a learned one. That is the difference from the paper's CBF baseline, which uses a learned ∇B.
 → *Claim:* violation rate drops to about 0 while cost stays close to EPI's.
 
 **U4 — Dynamic and scalable scenes (targets W5).**
@@ -75,7 +75,7 @@ Add a decentralized CBF-QP filter on each agent's action. Agents are double inte
 
 (Optional **U5**, for W4: adaptive z-range. Track z* with an exponential moving average and set z_max automatically, with no hand-tuned range per task. Do this only if time allows.)
 
-## 4. Scope that fits our laptop
+## 4. Scope that fits my laptop
 
 The laptop has 4 CPU cores, 7 GB RAM and **no GPU**. Torch is not installed yet.
 
@@ -84,17 +84,17 @@ The laptop has 4 CPU cores, 7 GB RAM and **no GPU**. Torch is not installed yet.
   - The coupled oscillator, which has exact ground truth. This is ideal for correctness tests.
 - **Out of scope:** multi-agent MuJoCo. It is too heavy on CPU and is a stretch goal only.
 - **Budget (measured in P0, `results/benchmark_p0.json`):**
-  - A cost model of the official loop takes **0.12 s per episode with 3 agents** and 0.25 s with 6, on 1 thread. The paper's full 30k episodes is therefore about **1 h per run** with 3 agents. Using 4 threads makes it *slower* (0.25 s), so we run **1 thread per run and 4 runs in parallel**.
-  - The real algorithm will cost more (z* search, the min over u, a 5-model ensemble for U1). We assume up to 3×, so about 3 h per run.
+  - A cost model of the official loop takes **0.12 s per episode with 3 agents** and 0.25 s with 6, on 1 thread. The paper's full 30k episodes is therefore about **1 h per run** with 3 agents. Using 4 threads makes it *slower* (0.25 s), so I run **1 thread per run and 4 runs in parallel**.
+  - The real algorithm will cost more (z* search, the min over u, a 5-model ensemble for U1). I assume up to 3×, so about 3 h per run.
   - **Plan:** use the paper's full 30k episodes with **3 seeds** on the main results (Target, Formation, Corridor). Use 10k episodes for the sweeps (noise, Δt, ablations) and for Line and Cooperative Navigation. A batch of 4 parallel runs finishes overnight.
-- **Baselines we run:**
-  - EPI, our clean re-implementation.
+- **Baselines I run:**
+  - EPI, my clean re-implementation.
   - EPI without the epigraph term (penalty only). This is the paper's own ablation.
   - MAPPO-Lagrangian, the most common safe-MARL baseline.
-  - CBF-only: a nominal go-to-goal controller plus our shield.
+  - CBF-only: a nominal go-to-goal controller plus my shield.
 
-  The other baselines (MACPO, SAC-Lag, EPPO) are omitted for time. We cite the paper's figures for them.
-- **Honesty rule:** we report our measured numbers with mean ± std over seeds. Where our EPI does not match the paper (for example because of the smaller budget), we say so.
+  The other baselines (MACPO, SAC-Lag, EPPO) are omitted for time. I cite the paper's figures for them.
+- **Honesty rule:** I report my measured numbers with mean ± std over seeds. Where my EPI does not match the paper (for example because of the smaller budget), I say so.
 
 ## 5. Code layout (all in this folder)
 
@@ -123,7 +123,7 @@ Stack: Python 3.12, PyTorch (CPU), NumPy, pytest, matplotlib, PyYAML. Plain NumP
 | Env | Δt scaling: two steps of Δt/2 ≈ one step of Δt (within an error tolerance) · collision flag fires exactly on overlap · noise with σ = 0 is deterministic · seeds are reproducible |
 | Epigraph math | `Ṽ = max(V_cons, V_ret − z)` on hand-made values · z* search returns the smallest feasible z · z* respects clipping · Lemma 3.1 on a 1-D toy |
 | Losses | Residual is 0 on an analytic value function · the VGI target matches a finite-difference gradient · target-loss sign and shape |
-| Oscillator | Our LQR matches `scipy.linalg.solve_continuous_are` · after training, the EPI critic is close to ground truth (tolerance) |
+| Oscillator | My LQR matches `scipy.linalg.solve_continuous_are` · after training, the EPI critic is close to ground truth (tolerance) |
 | CBF shield | Output satisfies the HOCBF inequality · returns the nominal action unchanged when already safe · 1,000 random scenes give 0 collisions |
 | EPI+ switches | With all switches off, EPI+ reduces exactly to EPI (same outputs) |
 | Export | The JS forward pass of the exported policy equals torch to 1e-5 (run through node, or a Python reimplementation of the JS math) |
@@ -138,13 +138,13 @@ Stack: Python 3.12, PyTorch (CPU), NumPy, pytest, matplotlib, PyYAML. Plain NumP
 5. **U2 Δt sweep** {0.03, 0.05, 0.1, 0.15, 0.2}, corresponding to Fig. 12.
 6. **U3 shield:** violation rate and cost with the shield on and off.
 7. **U4 dynamic scenes:** obstacles spawn mid-episode, and the agent count rises from N = 3 to 6.
-8. **Full EPI+ vs EPI** summary table: our "what we improved" slide.
+8. **Full EPI+ vs EPI** summary table: my "what I improved" slide.
 
 ## 8. Interactive HTML presentation (single file)
 
 - **Shell:**
   - Keyboard slide navigation.
-  - A member tag and timer on every slide.
+  - A part tag and timer on every slide.
   - `N` toggles presenter notes. `S` opens a speaker window, synced through BroadcastChannel.
   - Light and dark themes.
 - **Live demo (the centrepiece):**
@@ -154,43 +154,41 @@ Stack: Python 3.12, PyTorch (CPU), NumPy, pytest, matplotlib, PyYAML. Plain NumP
   - Live counters: collisions, violation rate, distance to target, z*.
 - **3D:** a three.js view of the same scene, with agents drawn as quadrotor drones. A 3D surface shows V_cons and V_ret, with the max() "fold" visible.
 - **Interactive math:** an epigraph diagram where a z slider shows which branch is active. A CBF projection diagram has a draggable action vector.
-- **Live charts:** Chart.js plots of our real CSV results (curves, sweeps, scatter), with toggles.
+- **Live charts:** Chart.js plots of my real CSV results (curves, sweeps, scatter), with toggles.
 - **Code and tests:** editable snippets (shield, z* search) that run in the browser, plus an embedded pytest report with per-test details.
 - **Libraries:** pinned from a CDN. A fully offline mode works without Pyodide.
 
-## 9. Team split (5 members)
+## 9. Presentation parts
 
-| Member | Code ownership | Slides (about 3–4 each) | Live element they present |
+| Part | Code covered | Slides (about 3–4 each) | Live element |
 |---|---|---|---|
-| **M1 — Problem & theory** | Epigraph math, z* search, oscillator + LQR ground truth | Problem, why continuous time, why safety breaks HJB, epigraph form | 3D value surface and epigraph z-slider diagram |
-| **M2 — Base algorithm** | `epi.py` (critic losses, actor), networks | EPI architecture, the three critic losses, actor advantage | Interactive architecture/pipeline diagram |
-| **M3 — Environments & data** | `ct_mpe.py` (scenarios, Δt, noise, dynamic obstacles), JS env port | Environments, agents, observations and actions, costs, metrics | 3D drone scene and scenario explorer |
-| **M4 — Testing & reproduction** | pytest suite, MAPPO-Lag baseline, reproduction runs | Test strategy, reproduction results vs the paper | Runnable code snippets and pytest report |
-| **M5 — EPI+ & demo** | U1–U4, sweeps, policy export, split-screen demo | Weaknesses → our upgrades → results table | Live split-screen sandbox (dropping obstacles mid-run) |
+| **1 — Problem & theory** | Epigraph math, z* search, oscillator + LQR ground truth | Problem, why continuous time, why safety breaks HJB, epigraph form | 3D value surface and epigraph z-slider diagram |
+| **2 — Base algorithm** | `epi.py` (critic losses, actor), networks | EPI architecture, the three critic losses, actor advantage | Interactive architecture/pipeline diagram |
+| **3 — Environments & data** | `ct_mpe.py` (scenarios, Δt, noise, dynamic obstacles), JS env port | Environments, agents, observations and actions, costs, metrics | 3D drone scene and scenario explorer |
+| **4 — Testing & reproduction** | pytest suite, MAPPO-Lag baseline, reproduction runs | Test strategy, reproduction results vs the paper | Runnable code snippets and pytest report |
+| **5 — EPI+ & demo** | U1–U4, sweeps, policy export, split-screen demo | Weaknesses → my upgrades → results table | Live split-screen sandbox (dropping obstacles mid-run) |
 
-## 10. Phases (dates set once we know the deadline)
+## 10. Phases (dates set once I know the deadline)
 
-| Phase | Output | Owner(s) |
-|---|---|---|
-| P0 Setup | venv, torch CPU, repo skeleton, timing benchmark, official code cloned to `reference/` | M4 |
-| P1 Environments | CT-MPE (5 scenarios) + oscillator + env tests | M3, M1 |
-| P2 EPI reproduction | EPI + penalty-only + MAPPO-Lag; training runs; matches the paper's trends | M2, M4 |
-| P3 EPI+ | U3 shield first (fastest win), then U2, U1, U4; ablations | M5, M1 |
-| P4 Experiments | Sweeps, 3 seeds, figures, CSVs | All |
-| P5 Presentation | Single-file HTML, JS demo with exported weights, rehearsal | M5 lead, all slides |
-
+| Phase | Output |
+|---|---|
+| P0 Setup | venv, torch CPU, repo skeleton, timing benchmark, official code cloned to `reference/` |
+| P1 Environments | CT-MPE (5 scenarios) + oscillator + env tests |
+| P2 EPI reproduction | EPI + penalty-only + MAPPO-Lag; training runs; matches the paper's trends |
+| P3 EPI+ | U3 shield first (fastest win), then U2, U1, U4; ablations |
+| P4 Experiments | Sweeps, 3 seeds, figures, CSVs |
+| P5 Presentation | Single-file HTML, JS demo with exported weights, rehearsal |
 ## 11. Risks
 
 - **The re-implementation underperforms the paper** because of the smaller budget. Mitigation: compare trends, not absolute numbers, and state the budget clearly.
 - **CPU training is slow.** Mitigation: the Phase 0 benchmark, smaller scenarios first, seeds running in parallel.
 - **The official code may differ from the paper.** Treat the paper as the spec and the code as a reference only.
-- **U1 or U2 may not beat EPI.** We report that honestly. U3 (the shield) is the guaranteed win.
+- **U1 or U2 may not beat EPI.** I report that honestly. U3 (the shield) is the guaranteed win.
 
-## 12. Decisions needed from the team
+## 12. Open decisions
 
 1. Which upgrades to commit to: U1, U2, U3, U4, and optionally U5.
 2. Which scenarios to use: all 5 MPE tasks, or 3 (Target, Formation, Corridor) to save compute.
 3. Which baselines to run: EPI, penalty-only, MAPPO-Lag, CBF-only. Add SAC-Lag?
-4. Team roles: keep the table in section 9, or reassign. Member names for the slides.
-5. Deadline and presentation length (minutes per member).
-6. Whether to install PyTorch (CPU) and clone the official repo into `reference/` now.
+4. Deadline and presentation length (minutes per part).
+5. Whether to install PyTorch (CPU) and clone the official repo into `reference/` now.

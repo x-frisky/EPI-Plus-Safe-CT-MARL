@@ -43,23 +43,23 @@
     <div class="card" style="flex:1.6"><div class="chart-box" style="height:560px"><canvas id="rep-curve" aria-label="Learning curves"></canvas></div></div>
     <div class="col grow" id="rep-side"></div>
   </div>
-  <aside class="notes">Switch scenario and curve. EPI's distance falls to near zero; MAPPO-Lagrangian stays far from the goal. Compare trends with the paper's Fig. 2–3, not exact numbers: our budget and constraint scale differ.</aside>
+  <aside class="notes">Switch scenario and curve. EPI's distance falls to near zero; MAPPO-Lagrangian stays far from the goal. Compare trends with the paper's Fig. 2–3, not exact numbers: my budget and constraint scale differ.</aside>
 </section>
 
 <section id="repro-table" class="alt">
   <div class="head"><span class="eyebrow">14 · Reproduction summary</span><h2 class="title">The paper's ranking holds: EPI reaches the goal, the baselines do not</h2></div>
   <div id="rep-summary" class="compact"></div>
-  <div class="card tight note"><span class="d"><b>Caveat we report:</b> EPI still collides in about 40% of Target episodes. MAPPO-Lagrangian's 0% there is not a win: it never gets near the goal. This gap is what our shield fixes.</span></div>
-  <aside class="notes">Lowest final distance per scenario is in violet. Read the caveat aloud: it sets up Member 5.</aside>
+  <div class="card tight note"><span class="d"><b>Caveat I report:</b> EPI still collides in about 40% of Target episodes. MAPPO-Lagrangian's 0% there is not a win: it never gets near the goal. This gap is what my shield fixes.</span></div>
+  <aside class="notes">Lowest final distance per scenario is in violet. Read the caveat aloud: it sets up the EPI+ page.</aside>
 </section>
 
 <section id="faq4" class="statement">
-  <div class="head"><span class="eyebrow">FAQ · Tests &amp; reproduction</span><h2 class="title">Questions we expect</h2></div>
+  <div class="head"><span class="eyebrow">FAQ · Tests &amp; reproduction</span><h2 class="title">Questions I expect</h2></div>
   <div class="faq">
-    <details><summary>Why are your numbers different from the paper's?</summary><p>Our constraint scale, training budget (30k episodes) and the fixes F6 and F7 differ from the paper's setup. So we compare trends and rankings, which match, rather than absolute values.</p></details>
-    <details><summary>Why only 3 seeds?</summary><p>Each run takes 4–7 hours on a free Kaggle CPU, and we trained about 75 runs in total. Three seeds per setting is the most our compute allowed, and we report the spread across seeds.</p></details>
+    <details><summary>Why are your numbers different from the paper's?</summary><p>My constraint scale, training budget (30k episodes) and the fixes F6 and F7 differ from the paper's setup. So I compare trends and rankings, which match, rather than absolute values.</p></details>
+    <details><summary>Why only 3 seeds?</summary><p>Each run takes 4–7 hours on a free Kaggle CPU, and I trained about 75 runs in total. Three seeds per setting is the most my compute allowed, and I report the spread across seeds.</p></details>
     <details><summary>What does a test actually check?</summary><p>Each test compares the code with an exact known answer: a closed-form value function, a Riccati solution, a hand-computed return, or a physical property such as no collision in a head-on approach.</p></details>
     <details><summary>Why train on CPUs and not a GPU?</summary><p>The networks are tiny and the simulator steps one Δt at a time, so a GPU would not speed this up. Kaggle gives 5 parallel CPU sessions, which ran 20 trainings at once.</p></details>
   </div>
-  <aside class="notes">Right arrow continues to Member 5.</aside>
+  <aside class="notes">Right arrow continues to the next page.</aside>
 </section>
