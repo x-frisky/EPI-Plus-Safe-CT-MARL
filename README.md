@@ -1,6 +1,6 @@
 # EPI+ — Improving Safe Continuous-time Multi-Agent RL
 
-Course project (Reinforcement Learning). We re-implement and improve:
+Course project (Reinforcement Learning). I re-implemented and improved:
 
 > Wang, Zhang, Pu, Li, Qureshi. **Safe Continuous-time Multi-Agent Reinforcement Learning via Epigraph Form.** ICLR 2026.
 > Paper: [ICLR 2026 proceedings PDF](https://proceedings.iclr.cc/paper_files/paper/2026/file/150398ac1ba98266532afa20c3eaf303-Paper-Conference.pdf) · [OpenReview](https://openreview.net/forum?id=U6z5Y1htbe) · [ICLR poster page](https://iclr.cc/virtual/2026/poster/10009261)
@@ -9,21 +9,21 @@ Course project (Reinforcement Learning). We re-implement and improve:
 
 ## Final results
 
-Final method: **EPI with our fixes F6–F7, plus the U3 safety shield.** All numbers come from Kaggle runs (100 held-out episodes per seed); full tables are in [`notes/RESULTS.md`](notes/RESULTS.md).
+Final method: **EPI with my fixes F6–F7, plus the U3 safety shield.** All numbers come from Kaggle runs (100 held-out episodes per seed); full tables are in [`notes/RESULTS.md`](notes/RESULTS.md).
 
 | What | Result |
 |---|---|
 | Paper's method as published (Formation, 1,000 episodes, pilot) | distance 0.92, collisions in 90% of episodes: did not learn |
-| With our fixes F6 + F7 (same budget) | distance 0.39, 0% collisions |
-| With our fixes, full training (30k episodes, 3 seeds) | distance 0.08 on Formation; MAPPO-Lagrangian 1.40 |
-| + our shield U3, Target | collisions 40% → 17%, distance unchanged |
-| + our shield U3, Corridor | collisions 13% → 7%, distance unchanged |
+| With my fixes F6 + F7 (same budget) | distance 0.39, 0% collisions |
+| With my fixes, full training (30k episodes, 3 seeds) | distance 0.08 on Formation; MAPPO-Lagrangian 1.40 |
+| + my shield U3, Target | collisions 40% → 17%, distance unchanged |
+| + my shield U3, Corridor | collisions 13% → 7%, distance unchanged |
 | + shield, tower dropped mid-episode | Target 52% → 23%, Corridor 30% → 10% |
 | U1 (ensemble), U2 (discrete residual) | made results worse: reported as negative results, not in the final method |
 
 The stress-test and per-upgrade tables use 2 seeds for some settings (the last Kaggle shards were skipped to finish on time).
 
-Presentation: open `presentation/site/index.html` (hub plus one page per member, live 3D drones). Team instructions: [`notes/TEAM_GUIDE.md`](notes/TEAM_GUIDE.md).
+Presentation: open `presentation/site/index.html` (slides with live 3D drones). Training on Kaggle and other run instructions: [`notes/TEAM_GUIDE.md`](notes/TEAM_GUIDE.md).
 
 Findings about the paper and its official code: [`notes/FINDINGS.md`](notes/FINDINGS.md).
 
@@ -42,7 +42,7 @@ All commands run from the project folder after the setup below.
 | What | Command | Then |
 |---|---|---|
 | Presentation (offline) | open `presentation/site/index.html` in Chrome or Firefox | arrow keys move, **N** shows presenter notes |
-| **Live demo with our real Python code** | `.venv/bin/python scripts/live_server.py` | open http://127.0.0.1:8000/live.html (the whole deck is served there too) |
+| **Live demo with the real Python code** | `.venv/bin/python scripts/live_server.py` | open http://127.0.0.1:8000/live.html (the whole deck is served there too) |
 | Automated demo with subtitles | open `presentation/site/tour.html` ("Auto demo" in the deck) | press Play; "Voice: on" reads the subtitles aloud |
 | All tests | `.venv/bin/pytest -q` | 63 tests, about 5 minutes |
 | Final results tables | `.venv/bin/python scripts/aggregate_results.py && .venv/bin/python scripts/make_results_md.py` | writes `results/summary.json` and `notes/RESULTS.md` |
@@ -64,7 +64,7 @@ python3 -m venv .venv
 
 | Path | Contents |
 |---|---|
-| `src/epiplus/` | Our implementation: envs, models, algo, safety, eval, export |
+| `src/epiplus/` | The implementation: envs, models, algo, safety, eval, export |
 | `tests/` | pytest suite |
 | `scripts/` | Training, evaluation, sweeps, benchmarks |
 | `configs/` | Per-scenario configs |
